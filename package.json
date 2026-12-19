@@ -33,6 +33,9 @@
     },
     "@nestjs/platform-express": {
       "multer": "2.5.0"
+    },
+    "@prisma/config": {
+      "effect": "3.22.1"
     }
   },
   "dependencies": {
