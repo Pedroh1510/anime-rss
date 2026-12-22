@@ -33,7 +33,11 @@
     },
     "@nestjs/platform-express": {
       "multer": "2.5.0"
-    }
+    },
+    "@prisma/config": {
+      "effect": "3.22.1"
+    },
+    "parse5": "8.1.1"
   },
   "dependencies": {
     "@bull-board/api": "^6.20.6",
