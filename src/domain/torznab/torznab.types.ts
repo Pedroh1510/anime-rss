@@ -13,4 +13,5 @@ export interface TorrentRecord {
   title: string
   magnet: string
   pubDate: Date
+  size: number | null
 }

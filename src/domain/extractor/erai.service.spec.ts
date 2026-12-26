@@ -64,8 +64,21 @@ describe('EraiService.extractor', () => {
     const { service } = buildService('ok', rssWith(BR_ITEM + US_ONLY_ITEM))
     const items = await collect(service.extractor())
     expect(items).toEqual([
-      { title: '[Erai-raws] Frieren - 01', link: 'magnet:?xt=urn:btih:AAA', date: new Date('2023-09-29T16:00:00Z') },
+      {
+        title: '[Erai-raws] Frieren - 01',
+        link: 'magnet:?xt=urn:btih:AAA',
+        date: new Date('2023-09-29T16:00:00Z'),
+        size: null,
+      },
     ])
+  })
+
+  // Real feed sample from https://github.com/Jackett/Jackett/issues/12486; the same infohash
+  // reads "364.2 MiB" on Nyaa, so Erai's "MB" is binary.
+  it('reads erai:size, in bytes', async () => {
+    const item = BR_ITEM.replace('</item>', '<erai:size>364.23MB</erai:size></item>')
+    const { service } = buildService('ok', rssWith(item))
+    await expect(collect(service.extractor())).resolves.toMatchObject([{ size: 381922836 }])
   })
 
   it('keeps items without erai:subtitles, since the feed is already filtered to br', async () => {

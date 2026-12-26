@@ -3,9 +3,10 @@ import axios from 'axios'
 import { load } from 'cheerio'
 
 import { DateFormatter } from '../../utils/date-formatter'
+import { parseReleaseSize } from '../../utils/release-size'
 import { TorrentService } from '../shared/torrent.service'
 import { XmlService } from '../shared/xml.service'
-import { ExtractorRepository } from './extractor.repository'
+import { ExtractedItem, ExtractorRepository } from './extractor.repository'
 
 const nyaaApi = axios.create({ baseURL: 'https://nyaa.si' })
 
@@ -47,7 +48,7 @@ export class NyaaService {
     return this.verifyTags.some((tag) => text.toLowerCase().includes(tag))
   }
 
-  async *extractor(term?: any, processAllItems = false): AsyncGenerator<{ title: string; link: string; date: Date }> {
+  async *extractor(term?: any, processAllItems = false): AsyncGenerator<ExtractedItem> {
     this.logger.log('Extractor Nyaa -> start')
     const query = term?.q ?? term
     const xml = await this.searchXml(query)
@@ -83,6 +84,7 @@ export class NyaaService {
         title,
         link,
         date: DateFormatter.toDate(dateIgnoreWeekday, 'DD MMM YYYY HH:mm:ss ZZ'),
+        size: parseReleaseSize(item['nyaa:size']),
       }
     }
     const maxParallelRequest = 1
