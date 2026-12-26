@@ -4,8 +4,7 @@ import { countPipelineEvent } from '../../infra/telemetry/business'
 import { TorrentService } from '../shared/torrent.service'
 import { EraiService } from './erai.service'
 import { EraiScanJobService } from './erai/erai-scan-job.service'
-import { ExtractorRepository } from './extractor.repository'
-import { MoeService } from './moe.service'
+import { ExtractedItem, ExtractorRepository } from './extractor.repository'
 import { NyaaService } from './nyaa.service'
 
 @Injectable()
@@ -15,16 +14,12 @@ export class ExtractorService {
   constructor(
     private readonly repository: ExtractorRepository,
     private readonly torrentService: TorrentService,
-    private readonly moeService: MoeService,
     private readonly nyaaService: NyaaService,
     private readonly eraiService: EraiService,
     private readonly eraiScanJob: EraiScanJobService
   ) {}
 
-  private async executeExtractor(
-    source: string,
-    generatorFn: () => AsyncGenerator<{ title: string; link: string; date: Date }>
-  ): Promise<number> {
+  private async executeExtractor(source: string, generatorFn: () => AsyncGenerator<ExtractedItem>): Promise<number> {
     let counter = 0
     for await (const item of generatorFn()) {
       countPipelineEvent('rss.items.fetched', { source, result: 'ok' })
@@ -41,23 +36,14 @@ export class ExtractorService {
     return counter
   }
 
-  async scan({ total }: { total?: number }) {
-    const results = await Promise.all([
-      this.executeExtractor('moe', () => this.moeService.extractor(total)),
-      this.executeExtractor('nyaa', () => this.nyaaService.extractor(undefined, true)),
-    ])
-    await this.eraiScanJob.enqueueRecent()
-    this.logger.log(`scan end ${results.reduce((a, b) => a + b, 0)}`)
+  async scan(): Promise<void> {
+    this.logger.log(`scan end ${await this.scanFull()}`)
   }
 
   async scanFull(): Promise<number> {
-    const results = await Promise.all([
-      this.executeExtractor('moe', () => this.moeService.extractor()),
-      this.executeExtractor('moe', () => this.moeService.extractorAll()),
-      this.executeExtractor('nyaa', () => this.nyaaService.extractor(undefined, true)),
-    ])
+    const saved = await this.executeExtractor('nyaa', () => this.nyaaService.extractor(undefined, true))
     await this.eraiScanJob.enqueueRecent()
-    return results.reduce((a, b) => a + b, 0)
+    return saved
   }
 
   async extractorRss(query: any, scanAllItems = false) {

@@ -34,11 +34,6 @@ describe('ExtractorController (integration)', () => {
       expect(res.text).toBe('ok')
       expect(mockExtractorService.scan).toHaveBeenCalled()
     })
-
-    it('repassa query param total para service.scan', async () => {
-      await request(app.getHttpServer()).get('/extractor/scan?total=10').expect(200)
-      expect(mockExtractorService.scan).toHaveBeenCalledWith({ total: 10 })
-    })
   })
 
   describe('GET /extractor/scan-all', () => {

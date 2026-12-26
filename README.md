@@ -10,7 +10,7 @@
 
 ## Features
 
-- Scrapes RSS feeds from **Nyaa**, **Erai-raws**, and **Moe**
+- Scrapes RSS feeds from **Nyaa** and **Erai-raws**
 - Processes entries through **BullMQ** queues with retry and concurrency control
 - Manages downloads via **qBittorrent** (add, stop, delete torrents)
 - REST API with **Swagger** documentation
@@ -106,7 +106,7 @@ Copy `.env.example` to your environment file and fill in the values:
 QueueSchedulerService (cron)
     └─→ ScanQueueProcessor
             └─→ ExtractorService
-                    (Nyaa / Moe inline; Erai via the `Scan erai` queue)
+                    (Nyaa inline; Erai via the `Scan erai` queue)
                         └─→ AnimeQueueProcessor
                                 └─→ BittorrentService
                                         └─→ qBittorrent (download)

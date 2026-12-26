@@ -15,7 +15,7 @@ export class AnimeQueueProcessor extends WorkerHost {
 
   private readonly run = withJobMetrics('Anime process', async () => {
     this.logger.log('startCron animeQueueJob')
-    await this.extractorService.scan({ total: 5 }).catch((e: Error) => {
+    await this.extractorService.scan().catch((e: Error) => {
       this.logger.warn(`animeQueueJob error: ${e.message}`)
       // rethrown so the job fails in BullMQ and in app.job.duration
       throw e

@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing'
+import { Readable } from 'node:stream'
 
 import { BittorrentService } from '../../infra/service/bittorrent.service'
 import { ScanTtlRepository } from '../extractor/repository/scan-ttl.repository'
@@ -52,6 +53,18 @@ const buildModule = async (overrides: Record<string, any> = {}) => {
 }
 
 describe('AdmService', () => {
+  describe('importData', () => {
+    // The export writes an unknown size as an empty cell, which Prisma rejects for BIGINT.
+    it('imports an empty size cell as unknown', async () => {
+      const { service, repository } = await buildModule({ csvService: new CsvService() })
+      const fileStream = Readable.from(['title|size\nA|900\nB|\n'])
+
+      await expect(service.importData({ fileStream })).resolves.toEqual({ totalInserted: 2 })
+      expect(repository.insert).toHaveBeenNthCalledWith(1, { title: 'A', size: '900' })
+      expect(repository.insert).toHaveBeenNthCalledWith(2, { title: 'B', size: null })
+    })
+  })
+
   describe('deleteRss', () => {
     it('should call repository.deleteAll', async () => {
       const { service, repository } = await buildModule()

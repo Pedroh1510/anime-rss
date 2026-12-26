@@ -43,6 +43,11 @@ describe('TorznabRepository', () => {
     })
   })
 
+  it('devolve size como number', async () => {
+    prisma.torrent.findMany.mockResolvedValue([{ id: 1, size: 8160437862n }])
+    await expect(repository.search({ skip: 0, take: 50 })).resolves.toEqual([{ id: 1, size: 8160437862 }])
+  })
+
   describe('count', () => {
     it('conta sem filtro quando term ausente', async () => {
       await repository.count({ term: undefined })
