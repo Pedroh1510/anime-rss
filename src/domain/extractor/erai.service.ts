@@ -2,22 +2,18 @@ import { Injectable, Logger } from '@nestjs/common'
 
 import { countSourceError } from '../../infra/telemetry/business'
 import { DateFormatter } from '../../utils/date-formatter'
+import { parseReleaseSize } from '../../utils/release-size'
 import { XmlService } from '../shared/xml.service'
 import { EraiFeedClient } from './erai/erai-feed.client'
 import { EraiGuardRepository } from './erai/erai-guard.repository'
-import { ExtractorRepository } from './extractor.repository'
-
-export interface EraiItem {
-  title: string
-  link: string
-  date: Date
-}
+import { ExtractedItem, ExtractorRepository } from './extractor.repository'
 
 interface EraiFeedEntry {
   title: string
   link: string
   pubDate: string
   'erai:subtitles'?: string
+  'erai:size'?: string
 }
 
 interface EraiFeedJson {
@@ -48,13 +44,18 @@ export class EraiService {
    * Reads the Erai br feed (recent releases, or a search when `term` is given). Makes exactly one request.
    * @example for await (const item of eraiService.extractor('frieren')) save(item)
    */
-  async *extractor(term?: string): AsyncGenerator<EraiItem> {
+  async *extractor(term?: string): AsyncGenerator<ExtractedItem> {
     const entries = await this.fetchEntries(term)
     if (!entries.length) return
     const acceptedTags = await this.loadAcceptedTags()
     for (const entry of entries) {
       if (!this.isAccepted(entry['erai:subtitles'], acceptedTags)) continue
-      yield { title: entry.title, link: entry.link, date: this.parseDate(entry.pubDate) }
+      yield {
+        title: entry.title,
+        link: entry.link,
+        date: this.parseDate(entry.pubDate),
+        size: parseReleaseSize(entry['erai:size']),
+      }
     }
   }
 

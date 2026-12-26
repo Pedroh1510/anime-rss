@@ -3,15 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import XMLBuilder from 'fast-xml-builder'
 
 import { DateFormatter } from '../../utils/date-formatter'
-import {
-  CATEGORY_ANIME,
-  CATEGORY_TV,
-  DEFAULT_LIMIT,
-  FAKE_PEERS,
-  FAKE_SEEDERS,
-  FAKE_SIZE_BYTES,
-  MAX_LIMIT,
-} from './torznab.constants'
+import { CATEGORY_ANIME, CATEGORY_TV, DEFAULT_LIMIT, FAKE_PEERS, FAKE_SEEDERS, MAX_LIMIT } from './torznab.constants'
 import { TorznabRepository } from './torznab.repository'
 import { TorznabQuery, TorrentRecord } from './torznab.types'
 
@@ -110,17 +102,24 @@ export class TorznabService {
     const dateFormatted = DateFormatter.format(item.pubDate, 'ddd, DD MMM YYYY HH:mm:ss -0000')
     const page = `http://${host}:${port}/${item.id}`
 
+    // Omitted when unknown: Sonarr then skips its size check.
+    const hasSize = Boolean(item.size)
+
     return {
       title: item.title,
       guid: { '@_isPermaLink': 'true', '#text': page },
       link: item.magnet,
       pubDate: dateFormatted,
-      size: FAKE_SIZE_BYTES,
+      ...(hasSize ? { size: item.size } : {}),
       category: CATEGORY_ANIME,
-      enclosure: { '@_url': item.magnet, '@_length': FAKE_SIZE_BYTES, '@_type': 'application/x-bittorrent' },
+      enclosure: {
+        '@_url': item.magnet,
+        ...(hasSize ? { '@_length': item.size } : {}),
+        '@_type': 'application/x-bittorrent',
+      },
       'torznab:attr': [
         { '@_name': 'category', '@_value': String(CATEGORY_ANIME) },
-        { '@_name': 'size', '@_value': String(FAKE_SIZE_BYTES) },
+        ...(hasSize ? [{ '@_name': 'size', '@_value': String(item.size) }] : []),
         { '@_name': 'seeders', '@_value': String(FAKE_SEEDERS) },
         { '@_name': 'peers', '@_value': String(FAKE_SEEDERS + FAKE_PEERS) },
         { '@_name': 'magneturl', '@_value': item.magnet },

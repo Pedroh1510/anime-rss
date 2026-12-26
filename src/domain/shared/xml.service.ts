@@ -4,6 +4,7 @@ import XMLBuilder from 'fast-xml-builder'
 import { XMLParser } from 'fast-xml-parser'
 
 import { DateFormatter } from '../../utils/date-formatter'
+import { formatReleaseSize } from '../../utils/release-size'
 
 @Injectable()
 export class XmlService {
@@ -44,12 +45,14 @@ export class XmlService {
     pubDate,
     title,
     id,
+    size,
   }: {
     magnet: string
     page: string
     pubDate: Date | string
     title: string
     id: any
+    size?: number | null
   }): object {
     const dateFormatted = DateFormatter.format(pubDate, 'ddd, DD MMM YYYY HH:mm:ss -0000')
     return {
@@ -63,7 +66,8 @@ export class XmlService {
       'nyaa:infoHash': id,
       'nyaa:categoryId': '1_2',
       'nyaa:category': 'Anime - English-translated',
-      'nyaa:size': '249.0 MiB',
+      // Omitted when unknown: Sonarr then skips its size check.
+      ...(size ? { 'nyaa:size': formatReleaseSize(size) } : {}),
       'nyaa:comments': 0,
       'nyaa:trusted': 'No',
       'nyaa:remake': 'No',

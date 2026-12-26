@@ -12,6 +12,8 @@ model Torrent {
   magnet  String
   title   String   @unique
   pubDate DateTime
+  /// Bytes, as the Fonte reports it; null when unknown.
+  size    BigInt?
 }
 
 model AcceptedTags {

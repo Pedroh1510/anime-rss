@@ -72,7 +72,7 @@ export class AdmService {
         objectMode: true,
         write: async (chunk, _, cb) => {
           await this.repository
-            .insert(chunk)
+            .insert({ ...chunk, size: chunk.size || null })
             .then(() => totalInserted++)
             .catch(() => {})
           cb(null)

@@ -96,6 +96,27 @@ describe('TorznabService', () => {
       expect(result).toContain('name="magneturl" value="magnet:?xt=urn:btih:abc"')
     })
 
+    const searchWithSize = async (size: number | null) => {
+      const repository = makeRepository()
+      const item = { id: 1, title: 'Naruto - 01', magnet: 'magnet:?xt=1', pubDate: new Date('2024-01-01'), size }
+      repository.search.mockResolvedValue([item])
+      const { service } = await buildModule({ repository })
+      return service.handle({ t: 'search', q: 'naruto' })
+    }
+
+    it('informa o tamanho real do lançamento em bytes', async () => {
+      const result = await searchWithSize(8160437862)
+      expect(result).toContain('<size>8160437862</size>')
+      expect(result).toContain('length="8160437862"')
+      expect(result).toContain('name="size" value="8160437862"')
+    })
+
+    it('omite o tamanho desconhecido e mantém o enclosure', async () => {
+      const result = await searchWithSize(null)
+      expect(result).not.toMatch(/<size>|name="size"|length=/)
+      expect(result).toContain('<enclosure url="magnet:?xt=1"')
+    })
+
     it('retorna xml sem items quando repositório retorna vazio', async () => {
       const { service } = await buildModule()
       const result = await service.handle({ t: 'search', q: 'inexistente' })
