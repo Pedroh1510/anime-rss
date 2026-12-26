@@ -10,7 +10,6 @@ import { ERAI_SCAN_QUEUE, EraiScanJobService } from './erai/erai-scan-job.servic
 import { ExtractorController } from './extractor.controller'
 import { ExtractorRepository } from './extractor.repository'
 import { ExtractorService } from './extractor.service'
-import { MoeService } from './moe.service'
 import { NyaaService } from './nyaa.service'
 import { ScanTtlRepository } from './repository/scan-ttl.repository'
 import { ScanJobService } from './scan-job.service'
@@ -23,7 +22,6 @@ import { ScanJobService } from './scan-job.service'
     ExtractorRepository,
     ScanJobService,
     ScanTtlRepository,
-    MoeService,
     NyaaService,
     EraiService,
     EraiFeedClient,

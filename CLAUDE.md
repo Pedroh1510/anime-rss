@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-NestJS media server that automates anime torrent management. It scrapes RSS feeds from sources like Nyaa, Erai, AnimeTosho, and Moe; processes them through BullMQ queues; and manages downloads via qBittorrent.
+NestJS media server that automates anime torrent management. It scrapes RSS feeds from sources like Nyaa and Erai; processes them through BullMQ queues; and manages downloads via qBittorrent.
 
 ## Commands
 
@@ -38,7 +38,7 @@ npm run lint               # ESLint with auto-fix
 
 - **`src/domain/`** — Business logic, split by domain:
   - `adm/` — Admin operations: torrent management (list, stop, delete), CSV import/export, tag management
-  - `extractor/` — RSS feed scrapers (Nyaa, Erai, AnimeTosho, Moe, N8N) and scan job coordination
+  - `extractor/` — RSS feed scrapers (Nyaa, Erai) and scan job coordination
   - `rss/` — RSS feed storage and retrieval
   - `status/` — Health check endpoint
   - `shared/` — Cross-domain services: CSV, XML, torrent parsing, image download
