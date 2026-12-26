@@ -15,7 +15,7 @@ export class AdmRepository {
     }
   }
 
-  async insert(data: { magnet: string; pubDate: Date; title: string }) {
+  async insert(data: { magnet: string; pubDate: Date; title: string; size?: bigint | null }) {
     await this.prisma.torrent.create({ data })
   }
 

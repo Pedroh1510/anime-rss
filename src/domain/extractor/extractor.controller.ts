@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, Res } from '@nestjs/common'
-import { ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger'
+import { ApiParam, ApiTags } from '@nestjs/swagger'
 import { Response } from 'express'
 
 import { ExtractorService } from './extractor.service'
@@ -10,9 +10,8 @@ export class ExtractorController {
   constructor(private readonly extractorService: ExtractorService) {}
 
   @Get('scan')
-  @ApiQuery({ name: 'total', required: false, type: Number })
-  async scan(@Query() query: { total?: string }, @Res() res: Response) {
-    await this.extractorService.scan({ total: query.total ? Number(query.total) : undefined })
+  async scan(@Res() res: Response) {
+    await this.extractorService.scan()
     res.send('ok')
   }
 

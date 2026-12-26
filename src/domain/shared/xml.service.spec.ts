@@ -57,5 +57,18 @@ describe('XmlService', () => {
       const result = service.buildToRss({ items })
       expect(result).toContain('<title>Test Anime Episode 01</title>')
     })
+
+    it.each([
+      [8160437862, '<nyaa:size>7.6 GiB</nyaa:size>'],
+      [261095424, '<nyaa:size>249.0 MiB</nyaa:size>'],
+    ])('should emit the real release size for %d bytes', (size, tag) => {
+      const item = { title: 'Ep 01', magnet: 'magnet:?xt=1', page: '1', pubDate: new Date(), id: 'abc', size }
+      expect(service.buildToRss({ items: [item] })).toContain(tag)
+    })
+
+    it.each([[null], [undefined]])('should omit nyaa:size when the size is %p', (size) => {
+      const item = { title: 'Ep 01', magnet: 'magnet:?xt=1', page: '1', pubDate: new Date(), id: 'abc', size }
+      expect(service.buildToRss({ items: [item] })).not.toContain('nyaa:size')
+    })
   })
 })

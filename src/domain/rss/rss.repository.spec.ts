@@ -54,13 +54,29 @@ describe('RssRepository', () => {
     })
   })
 
+  // Prisma returns BIGINT as BigInt, which JSON.stringify rejects in /rss/json, /rss/all and POST /rss.
+  describe('size', () => {
+    it.each([
+      [8160437862n, 8160437862],
+      [null, null],
+    ])('devolve size %p como %p, serializável em JSON', async (stored, size) => {
+      prisma.torrent.findMany.mockResolvedValue([{ id: 1, size: stored }])
+      prisma.torrent.create.mockResolvedValue({ id: 1, size: stored })
+      const created = await repository.create({ title: 'a', magnet: 'b', pubDate: new Date() })
+
+      expect(await repository.list({})).toEqual([{ id: 1, size }])
+      expect(await repository.listAll()).toEqual([{ id: 1, size }])
+      expect(JSON.parse(JSON.stringify(created))).toEqual({ id: 1, size })
+    })
+  })
+
   describe('create', () => {
     const data = { title: 'Frieren - 01', magnet: 'magnet:?xt=urn:btih:abc', pubDate: new Date('2026-10-05T12:00:00Z') }
 
     it('create insere o torrent', async () => {
-      prisma.torrent.create.mockResolvedValue({ id: 1, ...data })
+      prisma.torrent.create.mockResolvedValue({ id: 1, ...data, size: null })
 
-      await expect(repository.create(data)).resolves.toEqual({ id: 1, ...data })
+      await expect(repository.create(data)).resolves.toEqual({ id: 1, ...data, size: null })
       expect(prisma.torrent.create).toHaveBeenCalledWith({ data })
     })
 
