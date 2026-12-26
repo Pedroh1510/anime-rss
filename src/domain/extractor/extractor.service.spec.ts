@@ -14,7 +14,6 @@ function buildService() {
   const service = new ExtractorService(
     { save: jest.fn().mockResolvedValue(undefined) } as any,
     { magnetInfo: jest.fn().mockResolvedValue('hash') } as any,
-    unusedSource() as any,
     nyaaService as any,
     unusedSource() as any,
     eraiScanJob as any
@@ -55,7 +54,16 @@ describe('ExtractorService Erai routing', () => {
 
   it('queues the recent Erai feed on the scheduled scan', async () => {
     const { service, eraiScanJob } = buildService()
-    await service.scan({ total: 1 })
+    await service.scan()
+    expect(eraiScanJob.enqueueRecent).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ExtractorService.scanFull', () => {
+  it('scans Nyaa once and queues the recent Erai feed', async () => {
+    const { service, nyaaService, eraiScanJob } = buildService()
+    await expect(service.scanFull()).resolves.toBe(1)
+    expect(nyaaService.extractor).toHaveBeenCalledTimes(1)
     expect(eraiScanJob.enqueueRecent).toHaveBeenCalledTimes(1)
   })
 })
