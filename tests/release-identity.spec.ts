@@ -1,36 +1,14 @@
-import { PrismaClient } from '@prisma/client'
-import { parse } from 'dotenv'
-import { spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import { ExtractorRepository } from '../src/domain/extractor/extractor.repository'
 import { PrismaService } from '../src/infra/database/prisma.service'
 import { infohashOf } from '../src/utils/release-identity'
+import { createThrowawayDatabase } from './helpers/throwaway-database'
 
-// Runs the real migrations in a throwaway database of the dev Postgres (npm run services:up),
-// or of the server in TEST_DATABASE_URL. The database is created here and dropped at the end.
 const MIGRATION = '20261230120000_torrent_infohash'
-const SERVER_URL = process.env.TEST_DATABASE_URL ?? parse(readFileSync('.env.development')).DATABASE_URL
-const DATABASE = `release_identity_${process.pid}`
 
 const HEX = 'c12fe1c06bba254a9dc9f519b335aa7c1367a88a'
 const BASE32 = 'YEX6DQDLXISUVHOJ6UM3GNNKPQJWPKEK'
 const hashOf = (digit: string) => digit.repeat(40)
 const magnetOf = (hash: string, rest = '') => `magnet:?xt=urn:btih:${hash}${rest}`
-
-const databaseUrl = () => {
-  const url = new URL(SERVER_URL)
-  url.pathname = `/${DATABASE}`
-  return url.href
-}
-
-function deploy(prismaDir: string) {
-  const args = ['prisma', 'migrate', 'deploy', '--schema', join(prismaDir, 'schema.prisma')]
-  const result = spawnSync('npx', args, { env: { ...process.env, DATABASE_URL: databaseUrl() }, encoding: 'utf-8' })
-  if (result.status !== 0) throw new Error(`migrate deploy failed: ${result.stdout}${result.stderr}`)
-}
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n))
 
@@ -59,32 +37,21 @@ const LEGACY_ROWS: [string, string, number, number | null][] = [
   ['Frieren [A] Sousou - 03', magnetOf(hashOf('6'), '&tr=a&tr=a'), 1, 7],
 ]
 
-let prisma: PrismaClient
-let legacyDir: string
-
-async function onServer(sql: string) {
-  const server = new PrismaClient({ datasourceUrl: SERVER_URL })
-  await server.$executeRawUnsafe(sql).finally(() => server.$disconnect())
-}
+let database: Awaited<ReturnType<typeof createThrowawayDatabase>>
+let prisma: typeof database.prisma
 
 beforeAll(async () => {
-  await onServer(`CREATE DATABASE ${DATABASE}`)
-  legacyDir = mkdtempSync(join(tmpdir(), 'prisma-legacy-'))
-  cpSync('prisma', legacyDir, { recursive: true, filter: (path) => !path.includes(MIGRATION) })
-  deploy(legacyDir)
-  prisma = new PrismaClient({ datasourceUrl: databaseUrl() })
+  database = await createThrowawayDatabase('release_identity')
+  prisma = database.prisma
+  database.deployBefore(MIGRATION)
   for (const [title, magnet, pubDay, size] of LEGACY_ROWS) {
     await prisma.$executeRaw`INSERT INTO "Torrent" (title, magnet, "pubDate", size)
       VALUES (${title}, ${magnet}, ${day(pubDay)}, ${size})`
   }
-  deploy('prisma')
+  database.deployAll()
 })
 
-afterAll(async () => {
-  await prisma?.$disconnect()
-  await onServer(`DROP DATABASE IF EXISTS ${DATABASE}`)
-  if (legacyDir) rmSync(legacyDir, { recursive: true, force: true })
-})
+afterAll(() => database?.drop())
 
 describe('migração do infohash', () => {
   it('junta cada infohash numa linha, com o menor id e o título com termo', async () => {
