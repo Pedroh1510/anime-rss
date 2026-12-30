@@ -10,6 +10,12 @@ import { ExtractedItem, ExtractorRepository } from './extractor.repository'
 
 const nyaaApi = axios.create({ baseURL: 'https://nyaa.si' })
 
+/** The search term as text; undefined for a Varredura and for filter objects without a text `q`. */
+function resolveTerm(term: unknown): string | undefined {
+  const text = typeof term === 'string' ? term : (term as { q?: unknown } | undefined)?.q
+  return typeof text === 'string' ? text.trim() || undefined : undefined
+}
+
 @Injectable()
 export class NyaaService {
   private readonly logger = new Logger(NyaaService.name)
@@ -22,9 +28,7 @@ export class NyaaService {
     private readonly repository: ExtractorRepository
   ) {}
 
-  private async searchXml(term: any) {
-    const query = term?.q ?? term
-    const q = !query ? undefined : query
+  private async searchXml(q: string | undefined) {
     return nyaaApi
       .get('/', {
         params: {
@@ -48,9 +52,9 @@ export class NyaaService {
     return this.verifyTags.some((tag) => text.toLowerCase().includes(tag))
   }
 
-  async *extractor(term?: any, processAllItems = false): AsyncGenerator<ExtractedItem> {
+  async *extractor(term?: unknown, processAllItems = false): AsyncGenerator<ExtractedItem> {
     this.logger.log('Extractor Nyaa -> start')
-    const query = term?.q ?? term
+    const query = resolveTerm(term)
     const xml = await this.searchXml(query)
     if (!xml) return
     const json = this.xmlService.parserToJson(xml) as any
@@ -77,11 +81,10 @@ export class NyaaService {
         return null
       }
 
-      const title = item.title?.toLowerCase()?.includes(`${query}`.toLowerCase())
-        ? item.title
-        : `${query ?? ''} ${item.title}`
+      const isTermMissing = query !== undefined && !item.title.toLowerCase().includes(query.toLowerCase())
       return {
-        title,
+        title: item.title,
+        term: isTermMissing ? query : undefined,
         link,
         date: DateFormatter.toDate(dateIgnoreWeekday, 'DD MMM YYYY HH:mm:ss ZZ'),
         size: parseReleaseSize(item['nyaa:size']),
