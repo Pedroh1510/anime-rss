@@ -29,7 +29,7 @@
   "overrides": {
     "deepmerge-ts": "^8.0.0",
     "@nestjs/swagger": {
-      "js-yaml": "4.3.2"
+      "js-yaml": "4.3.3"
     },
     "@nestjs/platform-express": {
       "multer": "2.5.0"
