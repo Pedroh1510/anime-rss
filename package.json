@@ -79,6 +79,7 @@
     "dayjs": "^1.11.20",
     "dotenv": "^16.4.7",
     "dotenv-cli": "^8.0.0",
+    "entities": "^7.0.1",
     "express": "^5.2.1",
     "fast-xml-builder": "^1.1.4",
     "fast-xml-parser": "^5.5.7",

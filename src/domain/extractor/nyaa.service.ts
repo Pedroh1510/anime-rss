@@ -4,6 +4,7 @@ import { load } from 'cheerio'
 
 import { DateFormatter } from '../../utils/date-formatter'
 import { parseReleaseSize } from '../../utils/release-size'
+import { decodeEntryTitle } from '../../utils/title-entities'
 import { TorrentService } from '../shared/torrent.service'
 import { XmlService } from '../shared/xml.service'
 import { ExtractedItem, ExtractorRepository } from './extractor.repository'
@@ -60,7 +61,7 @@ export class NyaaService {
     const json = this.xmlService.parserToJson(xml) as any
     const isValidXml = json?.rss && json.rss?.channel && json.rss.channel?.item !== undefined
     if (!isValidXml) return
-    if (!Array.isArray(json.rss.channel?.item)) json.rss.channel.item = [json.rss.channel?.item]
+    const entries: any[] = [json.rss.channel.item].flat().map(decodeEntryTitle)
     const { accepted, verify } = await this.repository.listTags()
     this.verifyTags = verify.map((item) => item.tag)
     this.acceptedTags = accepted.map((item) => item.tag)
@@ -91,7 +92,7 @@ export class NyaaService {
       }
     }
     const maxParallelRequest = 1
-    for (const item of json.rss.channel.item) {
+    for (const item of entries) {
       promises.push(processItem(item))
       if (promises.length >= maxParallelRequest) {
         const responses = await Promise.all(promises)

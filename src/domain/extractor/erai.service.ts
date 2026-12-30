@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { countSourceError } from '../../infra/telemetry/business'
 import { DateFormatter } from '../../utils/date-formatter'
 import { parseReleaseSize } from '../../utils/release-size'
+import { decodeEntryTitle } from '../../utils/title-entities'
 import { XmlService } from '../shared/xml.service'
 import { EraiFeedClient } from './erai/erai-feed.client'
 import { EraiGuardRepository } from './erai/erai-guard.repository'
@@ -85,7 +86,7 @@ export class EraiService {
     const json = this.xmlService.parserToJson(xml) as EraiFeedJson
     const item = json.rss?.channel?.item
     if (!item) return []
-    return Array.isArray(item) ? item : [item]
+    return [item].flat().map(decodeEntryTitle)
   }
 
   private async loadAcceptedTags(): Promise<string[]> {

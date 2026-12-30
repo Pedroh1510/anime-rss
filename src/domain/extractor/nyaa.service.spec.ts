@@ -1,4 +1,6 @@
 import { ConfigService } from '@nestjs/config'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { TorrentService } from '../shared/torrent.service'
 import { XmlService } from '../shared/xml.service'
@@ -22,8 +24,10 @@ class FakeTorrentService {
 }
 
 class FakeTagRepository {
+  constructor(private readonly acceptedTag: string) {}
+
   async listTags() {
-    return { accepted: [{ tag: 'frieren' }], verify: [] }
+    return { accepted: [{ tag: this.acceptedTag }], verify: [] }
   }
 }
 
@@ -33,15 +37,24 @@ function feedWith(sizeTag: string): string {
 <pubDate>Fri, 29 Sep 2023 16:00:00 -0000</pubDate>${sizeTag}</item></channel></rss>`
 }
 
-async function extractFirst(sizeTag: string, term: unknown, processAll = false) {
-  mockGet.mockResolvedValue({ data: feedWith(sizeTag) })
-  const service = new NyaaService(
+function buildService(feed: string, acceptedTag = 'frieren') {
+  mockGet.mockResolvedValue({ data: feed })
+  return new NyaaService(
     new XmlService(new ConfigService()),
     new FakeTorrentService() as unknown as TorrentService,
-    new FakeTagRepository() as unknown as ExtractorRepository
+    new FakeTagRepository(acceptedTag) as unknown as ExtractorRepository
   )
-  const { value } = await service.extractor(term, processAll).next()
+}
+
+async function extractFirst(sizeTag: string, term: unknown, processAll = false) {
+  const { value } = await buildService(feedWith(sizeTag)).extractor(term, processAll).next()
   return value
+}
+
+async function extractAll(feed: string, acceptedTag: string, term?: string) {
+  const items = []
+  for await (const item of buildService(feed, acceptedTag).extractor(term)) items.push(item)
+  return items
 }
 
 describe('NyaaService.extractor', () => {
@@ -74,4 +87,28 @@ describe('NyaaService.extractor', () => {
       expect(mockGet).toHaveBeenLastCalledWith('/', { params: { page: 'rss', c: '1_0', q: undefined } })
     }
   )
+})
+
+describe('NyaaService.extractor com entidades HTML no título', () => {
+  // Real response of https://nyaa.si/?page=rss&c=1_0&q=Revo+Barai (2026-12-30), cut down to three items.
+  const REAL_FEED = readFileSync(join(__dirname, '__fixtures__/nyaa-title-entities.xml'), 'utf-8')
+  const REAL_TITLES = [
+    '[Judas] Kashita Maryoku wa "Revo Barai" de Kyousei Choushuu (Magic Repo Man: Dumped by My Party, I’ll Cash In With a Cute Support Fairy to Become the Strongest!) - S01E12 [1080p][HEVC x265 10bit][Multi-Subs] (Weekly)',
+    '[AnoZu] Magic Repo Man: Dumped by My Party, I\'ll Cash In with a Cute Support Fairy to Become the Strongest! S01E12 1080p CR WEB-DL AAC 2.0 H.264 (Magic Repo Man) | Kashita Maryoku wa "Revo Barai" de Kyousei Choushuu',
+    '[SubsPlease] Kashita Maryoku wa Revo Barai de Kyousei Choushuu (01-12) (1080p) [Batch]',
+  ]
+  const titlesOf = async (feed: string) => (await extractAll(feed, 'kashita')).map(({ title }) => title)
+
+  it('converte os títulos do feed real', async () => {
+    await expect(titlesOf(REAL_FEED)).resolves.toEqual(REAL_TITLES)
+  })
+
+  it('converte também quando o feed vem escapado duas vezes', async () => {
+    await expect(titlesOf(REAL_FEED.replaceAll('&#', '&amp;#'))).resolves.toEqual(REAL_TITLES)
+  })
+
+  it('compara o termo e as tags com o título já convertido', async () => {
+    const [item] = await extractAll(REAL_FEED, '"revo barai"', 'wa "Revo Barai"')
+    expect(item).toMatchObject({ title: REAL_TITLES[0], term: undefined })
+  })
 })

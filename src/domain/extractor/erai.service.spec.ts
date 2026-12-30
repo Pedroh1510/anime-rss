@@ -81,6 +81,14 @@ describe('EraiService.extractor', () => {
     await expect(collect(service.extractor())).resolves.toMatchObject([{ size: 381922836 }])
   })
 
+  it.each([
+    ['escapado uma vez', 'I&#39;ll &quot;A&quot; &amp; B'],
+    ['escapado duas vezes', 'I&amp;#39;ll &amp;quot;A&amp;quot; &amp;amp; B'],
+  ])('converte as entidades HTML do título %s', async (_, title) => {
+    const { service } = buildService('ok', rssWith(BR_ITEM.replace('Frieren', title)))
+    await expect(collect(service.extractor())).resolves.toMatchObject([{ title: '[Erai-raws] I\'ll "A" & B - 01' }])
+  })
+
   it('keeps items without erai:subtitles, since the feed is already filtered to br', async () => {
     const { service } = buildService('ok', rssWith(NO_SUBS_ITEM))
     await expect(collect(service.extractor())).resolves.toHaveLength(1)
