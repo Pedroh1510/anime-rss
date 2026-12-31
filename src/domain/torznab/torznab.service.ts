@@ -89,7 +89,8 @@ export class TorznabService {
   private buildResultsXml({ items, total, offset }: { items: TorrentRecord[]; total: number; offset: number }): string {
     const host = this.config.get('host', 'localhost')
     const port = this.config.get('port', 3033)
-    const builder = new XMLBuilder({ ignoreAttributes: false, format: true })
+    // Without this, isPermaLink="true" comes out with no value, which is not valid XML.
+    const builder = new XMLBuilder({ ignoreAttributes: false, format: true, suppressBooleanAttributes: false })
 
     return builder.build({
       rss: {
