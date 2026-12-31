@@ -22,11 +22,11 @@ describe('TorznabRepository', () => {
   })
 
   describe('search', () => {
-    it('aplica skip e take, ordena por id desc', async () => {
+    it('sem termo, ordena por publicação: uma busca grava lançamentos antigos com id novo', async () => {
       await repository.search({ term: undefined, skip: 20, take: 10 })
       expect(prisma.torrent.findMany).toHaveBeenCalledWith({
         where: undefined,
-        orderBy: { id: 'desc' },
+        orderBy: [{ pubDate: 'desc' }, { id: 'desc' }],
         skip: 20,
         take: 10,
       })
