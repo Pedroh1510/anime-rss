@@ -92,6 +92,31 @@ describe('classify com a descrição', () => {
   })
 })
 
+describe('classify de lançamento "OV" (vídeo original, sem faixa de legenda)', () => {
+  it.each([
+    ['[ToonsHub] Chuhai Lips - S01E06 1080p OV WEB-DL', null],
+    ['[ToonsHub] Chuhai Lips - S01E06 1080p OV WEB-DL (English-Sub)', null],
+    ['[X] Foo_-_01_OV_[ENG]', null],
+    ['[ToonsHub] Foo - 01 OV (MSubs)', 'Legenda EN'],
+    ['[ToonsHub] Foo - 01 OV (M-Subs)', 'Legenda EN'],
+    ['[X] Foo - 01 OV (Multi-Subs)', 'Legenda EN'],
+    ['[ToonsHub] Foo - 01 OV [PT-BR]', 'Legenda PT-BR'],
+    ['[ToonsHub] Foo - 01 OV Dublado', 'Dublado PT-BR'],
+    // "OV" only inside another word
+    ['[ToonsHub] Foo OVA - 01', 'Legenda EN'],
+    ['[ToonsHub] Love Movie - 01', 'Legenda EN'],
+  ])('%s → %s', (title, marker) => {
+    expect(classify(title)).toBe(marker)
+  })
+
+  it.each([
+    ['Subtitles: English', null],
+    ['Subtitles: English, Portuguese(Brazil)', 'Legenda PT-BR'],
+  ])('com a descrição %j → %s', (description, marker) => {
+    expect(classify('[ToonsHub] Foo - 01 OV', description)).toBe(marker)
+  })
+})
+
 it.each([
   ['Foo [Multi-Audio][PT-BR]', true],
   ['Foo Dual.Audio Português', true],

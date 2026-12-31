@@ -8,7 +8,7 @@ import { isPortugueseMarker, titleWithMarker } from '../../utils/language-marker
 import { ScanJobService } from '../extractor/scan-job.service'
 import { CATEGORY_ANIME, CATEGORY_TV, DEFAULT_LIMIT, FAKE_PEERS, FAKE_SEEDERS, MAX_LIMIT } from './torznab.constants'
 import { TorznabRepository } from './torznab.repository'
-import { TorznabQuery, TorrentRecord } from './torznab.types'
+import { TorznabAnswer, TorznabQuery, TorrentRecord } from './torznab.types'
 
 @Injectable()
 export class TorznabService {
@@ -20,15 +20,36 @@ export class TorznabService {
     private readonly config: ConfigService
   ) {}
 
+  /** Answers one Torznab request and logs it, whether it works or fails. */
   async handle(query: TorznabQuery): Promise<string> {
-    const t = query.t ?? 'search'
-    this.logger.log(`Torznab -> t=${t} q=${query.q ?? ''}`)
+    const startedAt = performance.now()
+    // Field by field: the query also brings the apikey, which must not reach the log.
+    const request = {
+      t: query.t ?? 'search',
+      q: query.q ?? null,
+      season: query.season ?? null,
+      ep: query.ep ?? null,
+      offset: this.resolveOffset(query.offset),
+      limit: this.resolveLimit(query.limit),
+    }
+    const elapsedMs = () => Math.round(performance.now() - startedAt)
 
-    if (t === 'caps') return this.buildCaps()
-    return this.search(query)
+    try {
+      const { xml, items, total } = request.t === 'caps' ? this.caps() : await this.search(query)
+      this.logger.log({ msg: 'torznab request', ...request, items, total, durationMs: elapsedMs() })
+      return xml
+    } catch (error) {
+      const failure = { items: null, total: null, durationMs: elapsedMs(), error: (error as Error)?.message }
+      this.logger.error({ msg: 'torznab request failed', ...request, ...failure })
+      throw error
+    }
   }
 
-  private async search(query: TorznabQuery): Promise<string> {
+  private caps(): TorznabAnswer {
+    return { xml: this.buildCaps(), items: null, total: null }
+  }
+
+  private async search(query: TorznabQuery): Promise<TorznabAnswer> {
     const term = seriesTerm(query.q)
     const take = this.resolveLimit(query.limit)
     const skip = this.resolveOffset(query.offset)
@@ -41,7 +62,7 @@ export class TorznabService {
       this.repository.count({ term }),
     ])
 
-    return this.buildResultsXml({ items, total, offset: skip })
+    return { xml: this.buildResultsXml({ items, total, offset: skip }), items: items.length, total }
   }
 
   private async enqueueScan(term: string): Promise<void> {

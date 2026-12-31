@@ -37,7 +37,7 @@ O que o Lançamento oferece em português ou inglês, anotado no título enviado
 _Avoid_: tag de idioma, flag
 
 **Legenda EN**:
-Lançamento sem pt-BR mas com legenda em inglês, pelo título, pela descrição ou por ser de um grupo que legenda em inglês.
+Lançamento sem pt-BR mas com legenda em inglês, pelo título, pela descrição ou por ser de um grupo que legenda em inglês. Um "OV" sem Multi-Subs não tem legenda e nunca é Legenda EN.
 _Avoid_: multi-sub, inglês
 
 **Dublado PT-BR**:

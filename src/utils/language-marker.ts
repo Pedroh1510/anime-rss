@@ -35,6 +35,9 @@ const SEVERAL_AUDIOS_PATTERN = new RegExp(SEVERAL_AUDIOS)
 const SEVERAL_AUDIOS_GLOBAL = new RegExp(SEVERAL_AUDIOS, 'g')
 const ENGLISH_PATTERN = new RegExp(word('eng|english'))
 const MULTI_SUBS_PATTERN = new RegExp(word('multi(?:ple)?[ .-]*sub(?:s|bed|titles?)?'))
+// "OV" (original video) has no subtitle track, unless the title also says it has several.
+const ORIGINAL_VIDEO_PATTERN = new RegExp(word('ov'))
+const MSUBS_PATTERN = new RegExp(word('m[ .-]?subs?'))
 
 const SUBTITLE_LINE_PATTERN = /subtitle|legenda/
 // "Audio: ...", "| Audio | ..." or "Dual-Audio: ..."; prose that only mentions audio is not an audio line.
@@ -59,6 +62,19 @@ function hasDubSign(normalizedTitle: string): boolean {
   return (
     DUB_PATTERN.test(normalizedTitle) && PT_PATTERN.test(normalizedTitle) && !PT_SUBTITLE_PATTERN.test(normalizedTitle)
   )
+}
+
+function isUnsubtitled(normalizedTitle: string): boolean {
+  const hasSeveralSubtitles = MULTI_SUBS_PATTERN.test(normalizedTitle) || MSUBS_PATTERN.test(normalizedTitle)
+  return ORIGINAL_VIDEO_PATTERN.test(normalizedTitle) && !hasSeveralSubtitles
+}
+
+/**
+ * True for an "OV" title without multi-subs: it is never Legenda EN, whatever its group or an "English-Sub" says.
+ * @example isUnsubtitledOriginal('[ToonsHub] Foo - 01 OV') // true
+ */
+export function isUnsubtitledOriginal(title: string): boolean {
+  return isUnsubtitled(normalizeText(title))
 }
 
 function groupPattern(group: string): RegExp {
@@ -88,6 +104,7 @@ export function createLanguageClassifier({ acceptedTags, englishGroups }: Langua
 
       if (hasDubSign(text) || audioLines.some(isPortuguese)) return DUBBED
       if (isPortuguese(text) || subtitleLines.some(isPortuguese)) return PORTUGUESE
+      if (isUnsubtitled(text)) return null
       const isEnglish =
         ENGLISH_PATTERN.test(text) ||
         MULTI_SUBS_PATTERN.test(text) ||

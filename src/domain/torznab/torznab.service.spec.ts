@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { Test, TestingModule } from '@nestjs/testing'
 
@@ -226,6 +227,88 @@ describe('TorznabService', () => {
       repository.search.mockResolvedValue([itemWith('Foo - 12', 'Legenda EN')])
       const { service } = await buildModule({ repository, scanJobService })
       await expect(service.handle({ q: 'foo' })).resolves.toContain('Foo - 12 [Legenda EN]')
+    })
+  })
+
+  describe('registro do pedido', () => {
+    const item = { id: 1, title: 'Foo - 01', magnet: 'magnet:?dn=a', pubDate: new Date(), size: null }
+    let log: jest.SpyInstance
+    let error: jest.SpyInstance
+
+    beforeEach(() => {
+      log = jest.spyOn(Logger.prototype, 'log').mockImplementation()
+      error = jest.spyOn(Logger.prototype, 'error').mockImplementation()
+    })
+    afterEach(() => jest.restoreAllMocks())
+
+    const buildQuietModule = async (overrides: Record<string, unknown> = {}) => {
+      const built = await buildModule(overrides)
+      // Nest logs its own start
+      log.mockClear()
+      return built
+    }
+
+    it('uma busca gera um registro com os campos, sem a apikey', async () => {
+      const repository = makeRepository()
+      repository.search.mockResolvedValue([item, item])
+      repository.count.mockResolvedValue(63)
+      const { service } = await buildQuietModule({ repository })
+      const query = { t: 'tvsearch', q: 'Foo', season: '1', ep: '6', offset: '20', limit: '500', apikey: 'segredo' }
+
+      await service.handle(query)
+
+      expect(log.mock.calls).toEqual([
+        [
+          {
+            msg: 'torznab request',
+            t: 'tvsearch',
+            q: 'Foo',
+            season: '1',
+            ep: '6',
+            offset: 20,
+            limit: 100,
+            items: 2,
+            total: 63,
+            durationMs: expect.any(Number),
+          },
+        ],
+      ])
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('caps também gera um registro, sem itens nem total', async () => {
+      const { service } = await buildQuietModule()
+      await service.handle({ t: 'caps' })
+      expect(log.mock.calls).toEqual([
+        [expect.objectContaining({ t: 'caps', q: null, season: null, ep: null, items: null, total: null })],
+      ])
+    })
+
+    it('um pedido que falha gera um registro de erro e continua falhando', async () => {
+      const repository = makeRepository()
+      repository.search.mockRejectedValue(new Error('database down'))
+      const { service } = await buildQuietModule({ repository })
+
+      await expect(service.handle({ t: 'search', q: 'Foo', offset: '100' })).rejects.toThrow('database down')
+
+      expect(log).not.toHaveBeenCalled()
+      expect(error.mock.calls).toEqual([
+        [
+          {
+            msg: 'torznab request failed',
+            t: 'search',
+            q: 'Foo',
+            season: null,
+            ep: null,
+            offset: 100,
+            limit: 50,
+            items: null,
+            total: null,
+            durationMs: expect.any(Number),
+            error: 'database down',
+          },
+        ],
+      ])
     })
   })
 })
