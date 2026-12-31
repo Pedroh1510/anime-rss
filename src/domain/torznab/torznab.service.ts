@@ -71,8 +71,9 @@ export class TorznabService {
         server: { '@_version': '1.0', '@_title': 'anime-rss' },
         limits: { '@_max': MAX_LIMIT, '@_default': DEFAULT_LIMIT },
         searching: {
-          search: { '@_available': 'yes', '@_supportedParams': 'q' },
-          'tv-search': { '@_available': 'yes', '@_supportedParams': 'q,season,ep' },
+          // raw: the search matches the title as it is, so Sonarr must not strip commas and apostrophes.
+          search: { '@_available': 'yes', '@_supportedParams': 'q', '@_searchEngine': 'raw' },
+          'tv-search': { '@_available': 'yes', '@_supportedParams': 'q,season,ep', '@_searchEngine': 'raw' },
           'movie-search': { '@_available': 'no', '@_supportedParams': 'q' },
         },
         categories: {

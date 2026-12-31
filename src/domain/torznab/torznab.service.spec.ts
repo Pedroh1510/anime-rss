@@ -54,6 +54,14 @@ describe('TorznabService', () => {
       expect(result).toContain('<subcat id="5070" name="Anime"')
     })
 
+    it('pede o título cru: sem a pontuação, a busca por texto não acha "Ansatsusha, Isekai"', async () => {
+      const { service } = await buildModule()
+      const xml = await service.handle({ t: 'caps' })
+
+      expect(xml).toMatch(/<search [^>]*searchEngine="raw"/)
+      expect(xml).toMatch(/<tv-search [^>]*searchEngine="raw"/)
+    })
+
     it('não consulta o repositório para t=caps', async () => {
       const { service, repository } = await buildModule()
       await service.handle({ t: 'caps' })
