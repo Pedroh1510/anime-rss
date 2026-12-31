@@ -19,6 +19,8 @@ model Torrent {
   size           BigInt?
   /// Marcador de idioma: 'Legenda PT-BR', 'Legenda EN' or 'Dublado PT-BR'; null shows no marker.
   languageMarker String?
+  /// Termo de busca: the name that brought the Lançamento when its title does not have it; null otherwise.
+  searchTerm     String?
 }
 
 model AcceptedTags {

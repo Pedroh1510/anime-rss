@@ -9,6 +9,7 @@ interface Row {
   pubDate: Date
   size: bigint | null
   languageMarker: string | null
+  searchTerm: string | null
 }
 
 /** In-memory Torrent table; the same rules run against a real Postgres in tests/release-identity.spec.ts. */
@@ -58,6 +59,7 @@ describe('ExtractorRepository.save', () => {
         pubDate: ITEM.date,
         size: 900n,
         languageMarker: 'Legenda PT-BR',
+        searchTerm: null,
       },
     ])
   })
@@ -75,8 +77,8 @@ describe('ExtractorRepository.save', () => {
   it.each([
     ['Varredura depois Busca', [ITEM, { ...ITEM, term: 'Frieren' }]],
     ['Busca depois Varredura', [{ ...ITEM, term: 'Frieren' }, ITEM]],
-  ])('%s: uma linha só, com o termo no título', async (_, items) => {
-    expect((await saveAll(...items)).map((row) => row.title)).toEqual(['Frieren [A] Sousou - 01'])
+  ])('%s: uma linha só, com o título original e o termo na coluna', async (_, items) => {
+    expect(await saveAll(...items)).toEqual([expect.objectContaining({ title: ITEM.title, searchTerm: 'Frieren' })])
   })
 
   it('guarda dois torrents diferentes com o mesmo título', async () => {
@@ -88,6 +90,12 @@ describe('ExtractorRepository.save', () => {
     const item = { ...ITEM, link: 'magnet:?dn=a' }
     const rows = await saveAll(item, { ...item, link: 'magnet:?dn=b&tr=x', size: 900 })
     expect(rows).toEqual([expect.objectContaining({ infohash: null, magnet: 'magnet:?dn=a', size: 900n })])
+  })
+
+  it('sem infohash, guarda o termo e não o apaga quando visto de novo sem ele', async () => {
+    const item = { ...ITEM, link: 'magnet:?dn=a' }
+    const rows = await saveAll(item, { ...item, term: 'Frieren' }, item)
+    expect(rows).toEqual([expect.objectContaining({ title: ITEM.title, searchTerm: 'Frieren' })])
   })
 
   it('propaga a falha do banco em vez de engolir', async () => {

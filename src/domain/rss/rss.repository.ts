@@ -5,6 +5,7 @@ import { PrismaService } from '../../infra/database/prisma.service'
 import { markerOfTrustedTitle } from '../../utils/language-marker'
 import { infohashOf } from '../../utils/release-identity'
 import { withNumericSize } from '../../utils/release-size'
+import { matchesTerm } from '../../utils/term-filter'
 
 @Injectable()
 export class RssRepository {
@@ -14,7 +15,7 @@ export class RssRepository {
     const termWithoutSeason = term?.split(/s\d/).pop().trim()
     const rows = await this.prisma.torrent.findMany({
       take: limit,
-      where: termWithoutSeason ? { title: { contains: termWithoutSeason, mode: 'insensitive' } } : undefined,
+      where: matchesTerm(termWithoutSeason),
       orderBy: { id: 'desc' },
     })
     return rows.map(withNumericSize)

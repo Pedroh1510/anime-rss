@@ -23,9 +23,13 @@ export class AdmRepository {
     title: string
     size?: bigint | null
     languageMarker?: string | null
+    searchTerm?: string | null
   }) {
     const languageMarker = parseLanguageMarker(data.languageMarker) ?? markerOfTrustedTitle(data.title)
-    await this.prisma.torrent.create({ data: { ...data, infohash: infohashOf(data.magnet), languageMarker } })
+    // An empty CSV cell comes as ''.
+    const searchTerm = data.searchTerm || null
+    const infohash = infohashOf(data.magnet)
+    await this.prisma.torrent.create({ data: { ...data, infohash, languageMarker, searchTerm } })
   }
 
   async deleteAll() {

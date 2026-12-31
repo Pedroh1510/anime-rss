@@ -1,4 +1,4 @@
-import { infohashOf, mergeRelease, mergeTrackers, releaseTitle } from './release-identity'
+import { infohashOf, mergeRelease, mergeTrackers } from './release-identity'
 
 const HEX = 'c12fe1c06bba254a9dc9f519b335aa7c1367a88a'
 const BASE32 = 'YEX6DQDLXISUVHOJ6UM3GNNKPQJWPKEK'
@@ -45,41 +45,44 @@ describe('mergeTrackers', () => {
   })
 })
 
-describe('releaseTitle', () => {
-  it('põe o termo na frente quando existe', () => {
-    expect(releaseTitle({ title: '[A] Sousou - 01', term: 'Frieren' })).toBe('Frieren [A] Sousou - 01')
-  })
-
-  it.each([[undefined], [''], ['  ']])('não deixa espaço nas pontas com termo %p', (term) => {
-    expect(releaseTitle({ title: ' [A] Sousou - 01 ', term })).toBe('[A] Sousou - 01')
-  })
-})
-
 describe('mergeRelease', () => {
-  const stored = { title: '[A] Sousou - 01', magnet: magnetOf(HEX, '&dn=old&tr=a'), size: 100n }
-  const incoming = { title: '[A] Sousou - 01', link: magnetOf(HEX, '&dn=new&tr=b'), date: new Date() }
+  const stored = {
+    title: '[A] Sousou - 01',
+    magnet: magnetOf(HEX, '&dn=old&tr=a'),
+    size: 100n,
+    searchTerm: null as string | null,
+  }
+  const incoming = { title: ' [A] Sousou - 01 ', link: magnetOf(HEX, '&dn=new&tr=b'), date: new Date() }
 
-  it('a Busca por termo troca um título original e o magnet passa a ter o dn dela', () => {
-    expect(mergeRelease(stored, { ...incoming, term: 'Frieren' })).toMatchObject({
-      title: 'Frieren [A] Sousou - 01',
-      magnet: magnetOf(HEX, '&dn=new&tr=b&tr=a'),
-    })
-  })
-
-  it('a Varredura não troca um título que já tem termo', () => {
-    const withTerm = { ...stored, title: 'Frieren [A] Sousou - 01' }
-    expect(mergeRelease(withTerm, incoming)).toMatchObject({
-      title: 'Frieren [A] Sousou - 01',
+  it('a Busca por termo guarda o termo e não mexe no título nem no dn', () => {
+    expect(mergeRelease(stored, { ...incoming, term: ' Frieren ' })).toMatchObject({
+      title: '[A] Sousou - 01',
+      searchTerm: 'Frieren',
       magnet: magnetOf(HEX, '&dn=old&tr=a&tr=b'),
     })
   })
 
-  it('outro termo não troca um título que já tem termo', () => {
-    const withTerm = { ...stored, title: 'Frieren [A] Sousou - 01' }
-    expect(mergeRelease(withTerm, { ...incoming, term: 'Outro nome' }).title).toBe('Frieren [A] Sousou - 01')
+  it.each([[undefined], [''], ['  '], ['Outro nome']])('com termo %p, mantém o termo já guardado', (term) => {
+    const withTerm = { ...stored, searchTerm: 'Frieren' }
+    expect(mergeRelease(withTerm, { ...incoming, term }).searchTerm).toBe('Frieren')
   })
 
-  it('sem termo dos dois lados, mantém o título guardado', () => {
+  it.each([[undefined], ['  ']])('sem termo guardado, o termo %p vira null', (term) => {
+    expect(mergeRelease(stored, { ...incoming, term }).searchTerm).toBeNull()
+  })
+
+  it.each([[undefined], ['Outro nome']])(
+    'separa o termo que a versão antiga gravou no título (termo novo %p)',
+    (term) => {
+      const legacy = { ...stored, title: 'Frieren [A] Sousou - 01' }
+      expect(mergeRelease(legacy, { ...incoming, term })).toMatchObject({
+        title: '[A] Sousou - 01',
+        searchTerm: 'Frieren',
+      })
+    }
+  )
+
+  it('mantém o título guardado quando outra Fonte traz um diferente', () => {
     expect(mergeRelease(stored, { ...incoming, title: '[Erai] Sousou 01' }).title).toBe(stored.title)
   })
 

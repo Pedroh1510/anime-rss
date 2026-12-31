@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { PrismaService } from '../../infra/database/prisma.service'
+import { matchesTerm } from '../../utils/term-filter'
 import { RssRepository } from './rss.repository'
 
 const makePrismaMock = () => ({
@@ -40,7 +41,7 @@ describe('RssRepository', () => {
       expect(prisma.torrent.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           take: undefined,
-          where: { title: { contains: 'naruto', mode: 'insensitive' } },
+          where: matchesTerm('naruto'),
           orderBy: { id: 'desc' },
         })
       )
