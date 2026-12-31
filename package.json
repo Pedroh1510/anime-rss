@@ -39,7 +39,8 @@
     },
     "parse5": "8.1.1",
     "css-what": "8.1.0",
-    "glob": "15.0.10"
+    "glob": "15.0.10",
+    "minimatch@>=7": "11.0.22"
   },
   "dependencies": {
     "@bull-board/api": "^6.20.6",
