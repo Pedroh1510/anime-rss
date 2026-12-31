@@ -77,7 +77,9 @@ describe('RssRepository', () => {
       prisma.torrent.create.mockResolvedValue({ id: 1, ...data, size: null })
 
       await expect(repository.create(data)).resolves.toEqual({ id: 1, ...data, size: null })
-      expect(prisma.torrent.create).toHaveBeenCalledWith({ data: { ...data, infohash: null } })
+      expect(prisma.torrent.create).toHaveBeenCalledWith({
+        data: { ...data, infohash: null, languageMarker: 'Legenda PT-BR' },
+      })
     })
 
     it('create grava o infohash normalizado do magnet', async () => {
@@ -85,7 +87,9 @@ describe('RssRepository', () => {
       const magnet = `magnet:?xt=urn:btih:${'A'.repeat(40)}`
 
       await repository.create({ ...data, magnet })
-      expect(prisma.torrent.create).toHaveBeenCalledWith({ data: { ...data, magnet, infohash: 'a'.repeat(40) } })
+      expect(prisma.torrent.create).toHaveBeenCalledWith({
+        data: { ...data, magnet, infohash: 'a'.repeat(40), languageMarker: 'Legenda PT-BR' },
+      })
     })
 
     it('create converte P2002 em ConflictException', async () => {

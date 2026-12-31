@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config'
 import { Test, TestingModule } from '@nestjs/testing'
 
+import { ScanJobService } from '../extractor/scan-job.service'
 import { TorznabRepository } from './torznab.repository'
 import { TorznabService } from './torznab.service'
 
@@ -13,11 +14,22 @@ const makeConfigService = () => ({
   get: jest.fn().mockImplementation((_key: string, def: any) => def),
 })
 
+class FakeScanJobService {
+  readonly scans: unknown[][] = []
+  failure?: Error
+
+  async enqueueScan(...args: unknown[]): Promise<void> {
+    this.scans.push(args)
+    if (this.failure) throw this.failure
+  }
+}
+
 const buildModule = async (overrides: Record<string, any> = {}) => {
   const module: TestingModule = await Test.createTestingModule({
     providers: [
       TorznabService,
       { provide: TorznabRepository, useValue: overrides.repository ?? makeRepository() },
+      { provide: ScanJobService, useValue: overrides.scanJobService ?? new FakeScanJobService() },
       { provide: ConfigService, useValue: overrides.configService ?? makeConfigService() },
     ],
   }).compile()
@@ -122,6 +134,80 @@ describe('TorznabService', () => {
       const result = await service.handle({ t: 'search', q: 'inexistente' })
       expect(result).toContain('<rss')
       expect(result).not.toContain('<item>')
+    })
+  })
+
+  describe('igual ao /rss', () => {
+    const itemWith = (title: string, languageMarker: string | null) => ({
+      id: 1,
+      title,
+      languageMarker,
+      magnet: 'magnet:?xt=1',
+      pubDate: new Date('2024-01-01'),
+      size: null,
+    })
+    const searchItem = async (title: string, languageMarker: string | null) => {
+      const repository = makeRepository()
+      repository.search.mockResolvedValue([itemWith(title, languageMarker)])
+      const { service } = await buildModule({ repository })
+      return service.handle({ t: 'search', q: 'foo' })
+    }
+    const INTERNAL_FLAG = '<torznab:attr name="tag" value="internal"'
+
+    it.each([
+      ['Legenda PT-BR', '<title>Foo - 12 [Legenda PT-BR]</title>', true],
+      ['Dublado PT-BR', '<title>Foo - 12 [Dublado PT-BR]</title>', true],
+      ['Legenda EN', '<title>Foo - 12 [Legenda EN]</title>', false],
+      [null, '<title>Foo - 12</title>', false],
+    ])('marcador %s: título e flag internal só com português', async (marker, title, hasFlag) => {
+      const xml = await searchItem('Foo - 12', marker)
+      expect(xml).toContain(title)
+      expect(xml.includes(INTERNAL_FLAG)).toBe(hasFlag)
+    })
+
+    it('converte "2nd Season - 05" como o /rss', async () => {
+      const xml = await searchItem('[X] Foo 2nd Season - 05 (1080p)', 'Legenda EN')
+      expect(xml).toContain('<title>[X] Foo  - 2x05 (1080p) [Legenda EN]</title>')
+    })
+
+    it.each([
+      [{ t: 'search', q: 'One Piece S01 - 05' }, 'One Piece'],
+      [{ t: 'search', q: 'One Piece', offset: '0' }, 'One Piece'],
+      [{ t: 'tvsearch', q: 'One Piece', season: '1', ep: '5' }, 'One Piece'],
+    ])('%j dispara a busca por termo', async (query, term) => {
+      const scanJobService = new FakeScanJobService()
+      const { service, repository } = await buildModule({ scanJobService })
+      await service.handle(query)
+      expect(scanJobService.scans).toEqual([[term, { scanAllItems: true }]])
+      expect(repository.search).toHaveBeenCalledWith({ term, skip: 0, take: 50 })
+    })
+
+    it.each([
+      [{ t: 'caps', q: 'One Piece' }],
+      [{ t: 'search' }],
+      [{ t: 'search', q: ' ' }],
+      [{ t: 'tvsearch', season: '1', ep: '5' }],
+      [{ t: 'search', q: 'One Piece', offset: '100' }],
+    ])('%j não dispara a busca por termo', async (query) => {
+      const scanJobService = new FakeScanJobService()
+      const { service } = await buildModule({ scanJobService })
+      await expect(service.handle(query)).resolves.toContain('<')
+      expect(scanJobService.scans).toEqual([])
+    })
+
+    it('tvsearch sem q devolve os últimos', async () => {
+      const { service, repository } = await buildModule()
+      await service.handle({ t: 'tvsearch', season: '1', ep: '5' })
+      expect(repository.search).toHaveBeenCalledWith({ term: undefined, skip: 0, take: 50 })
+    })
+
+    it('responde mesmo quando o enqueue falha', async () => {
+      const scanJobService = new FakeScanJobService()
+      scanJobService.failure = new Error('redis down')
+      const repository = makeRepository()
+      repository.search.mockResolvedValue([itemWith('Foo - 12', 'Legenda EN')])
+      const { service } = await buildModule({ repository, scanJobService })
+      await expect(service.handle({ q: 'foo' })).resolves.toContain('Foo - 12 [Legenda EN]')
     })
   })
 })

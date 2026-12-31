@@ -8,6 +8,7 @@ interface Row {
   infohash: string | null
   pubDate: Date
   size: bigint | null
+  languageMarker: string | null
 }
 
 /** In-memory Torrent table; the same rules run against a real Postgres in tests/release-identity.spec.ts. */
@@ -32,7 +33,12 @@ class FakePrisma {
 }
 
 const MAGNET = `magnet:?xt=urn:btih:${'a'.repeat(40)}`
-const ITEM: ExtractedItem = { title: '[A] Sousou - 01', link: MAGNET, date: new Date('2026-12-26T00:00:00Z') }
+const ITEM: ExtractedItem = {
+  title: '[A] Sousou - 01',
+  link: MAGNET,
+  date: new Date('2026-12-26T00:00:00Z'),
+  languageMarker: 'Legenda PT-BR',
+}
 
 async function saveAll(...items: ExtractedItem[]): Promise<Row[]> {
   const prisma = new FakePrisma()
@@ -44,8 +50,26 @@ async function saveAll(...items: ExtractedItem[]): Promise<Row[]> {
 describe('ExtractorRepository.save', () => {
   it('grava um Lançamento novo com infohash e título sem espaço nas pontas', async () => {
     expect(await saveAll({ ...ITEM, title: ' [A] Sousou - 01 ', size: 900 })).toEqual([
-      { id: 1, title: ITEM.title, magnet: MAGNET, infohash: 'a'.repeat(40), pubDate: ITEM.date, size: 900n },
+      {
+        id: 1,
+        title: ITEM.title,
+        magnet: MAGNET,
+        infohash: 'a'.repeat(40),
+        pubDate: ITEM.date,
+        size: 900n,
+        languageMarker: 'Legenda PT-BR',
+      },
     ])
+  })
+
+  it.each([
+    ['com infohash', MAGNET],
+    ['sem infohash', 'magnet:?dn=a'],
+  ])('%s: visto de novo, sobe o Marcador de idioma e nunca desce', async (_, link) => {
+    const english: ExtractedItem = { ...ITEM, link, languageMarker: 'Legenda EN' }
+    const portuguese: ExtractedItem = { ...ITEM, link }
+    expect(await saveAll(english, portuguese)).toEqual([expect.objectContaining({ languageMarker: 'Legenda PT-BR' })])
+    expect(await saveAll(portuguese, english)).toEqual([expect.objectContaining({ languageMarker: 'Legenda PT-BR' })])
   })
 
   it.each([

@@ -3,6 +3,13 @@ import axios from 'axios'
 import { load } from 'cheerio'
 
 import { DateFormatter } from '../../utils/date-formatter'
+import {
+  createLanguageClassifier,
+  isPortugueseMarker,
+  LanguageClassifier,
+  LanguageMarker,
+  normalizeText,
+} from '../../utils/language-marker'
 import { parseReleaseSize } from '../../utils/release-size'
 import { decodeEntryTitle } from '../../utils/title-entities'
 import { TorrentService } from '../shared/torrent.service'
@@ -10,6 +17,15 @@ import { XmlService } from '../shared/xml.service'
 import { ExtractedItem, ExtractorRepository } from './extractor.repository'
 
 const nyaaApi = axios.create({ baseURL: 'https://nyaa.si' })
+
+interface ScanContext {
+  classifier: LanguageClassifier
+  verifyTags: string[]
+  /** Opens the page of every release the title does not settle, not only of the ones with a verify tag. */
+  processAllItems: boolean
+  /** Legenda EN is kept only here; a Varredura would fill the feed with releases nobody asked for. */
+  isTermSearch: boolean
+}
 
 /** The search term as text; undefined for a Varredura and for filter objects without a text `q`. */
 function resolveTerm(term: unknown): string | undefined {
@@ -20,8 +36,6 @@ function resolveTerm(term: unknown): string | undefined {
 @Injectable()
 export class NyaaService {
   private readonly logger = new Logger(NyaaService.name)
-  acceptedTags: string[] = []
-  verifyTags: string[] = []
 
   constructor(
     private readonly xmlService: XmlService,
@@ -45,14 +59,6 @@ export class NyaaService {
       })
   }
 
-  private isAcceptedTitle(title: string): boolean {
-    return this.acceptedTags.some((tag) => title.toLowerCase().includes(tag))
-  }
-
-  isVerify(text: string): boolean {
-    return this.verifyTags.some((tag) => text.toLowerCase().includes(tag))
-  }
-
   async *extractor(term?: unknown, processAllItems = false): AsyncGenerator<ExtractedItem> {
     this.logger.log('Extractor Nyaa -> start')
     const query = resolveTerm(term)
@@ -62,25 +68,23 @@ export class NyaaService {
     const isValidXml = json?.rss && json.rss?.channel && json.rss.channel?.item !== undefined
     if (!isValidXml) return
     const entries: any[] = [json.rss.channel.item].flat().map(decodeEntryTitle)
-    const { accepted, verify } = await this.repository.listTags()
-    this.verifyTags = verify.map((item) => item.tag)
-    this.acceptedTags = accepted.map((item) => item.tag)
-    const isVerify = (text: string) => this.verifyTags.some((tag) => text.toLowerCase().includes(tag))
-    const promises: Promise<any>[] = []
-    const processItem = async (item: any) => {
-      if (!this.isAcceptedTitle(item.title)) {
-        if (!isVerify(item.title) && !processAllItems) return null
-        const link = item.link.includes('.torrent') ? item.guid : item.link
-        const isValid = await this.isAcceptInNyaa(link)
-        if (!isValid) return null
-      }
+    const { accepted, verify, englishGroups } = await this.repository.listTags()
+    const context: ScanContext = {
+      classifier: createLanguageClassifier({
+        acceptedTags: accepted.map((item) => item.tag),
+        englishGroups: englishGroups.map((item) => item.tag),
+      }),
+      verifyTags: verify.map((item) => normalizeText(item.tag)),
+      processAllItems,
+      isTermSearch: query !== undefined,
+    }
+    const promises: Promise<ExtractedItem | null>[] = []
+    const processItem = async (item: any): Promise<ExtractedItem | null> => {
+      const languageMarker = await this.findMarker(item, context)
+      if (!languageMarker) return null
       const dateIgnoreWeekday = item.pubDate.split(', ').slice(1).join(', ')
-      const link = await this.torrentService.magnetByLinkFile(item.link)
-      try {
-        await this.torrentService.magnetInfo(link)
-      } catch {
-        return null
-      }
+      const link = await this.fetchMagnet(item)
+      if (!link) return null
 
       const isTermMissing = query !== undefined && !item.title.toLowerCase().includes(query.toLowerCase())
       return {
@@ -89,6 +93,7 @@ export class NyaaService {
         link,
         date: DateFormatter.toDate(dateIgnoreWeekday, 'DD MMM YYYY HH:mm:ss ZZ'),
         size: parseReleaseSize(item['nyaa:size']),
+        languageMarker,
       }
     }
     const maxParallelRequest = 1
@@ -114,28 +119,45 @@ export class NyaaService {
     this.logger.log('Extractor Nyaa -> end')
   }
 
-  async isAcceptInNyaa(url: string): Promise<boolean> {
+  /** The marker of a release to keep, or null to discard it; opens the release page only when the title is not enough. */
+  private async findMarker(item: any, context: ScanContext): Promise<LanguageMarker | null> {
+    const { classifier, verifyTags, processAllItems, isTermSearch } = context
+    const title = String(item.title)
+    const markerByTitle = classifier.classify(title)
+    const isAcceptedByTitle = isPortugueseMarker(markerByTitle)
+    if (isAcceptedByTitle && !classifier.isDubUnconfirmed(title)) return markerByTitle
+
+    const isVerify = verifyTags.some((tag) => normalizeText(title).includes(tag))
+    if (!isAcceptedByTitle && !isVerify && !processAllItems) return null
+
+    const description = await this.fetchDescription(item.link.includes('.torrent') ? item.guid : item.link)
+    // Unread, it may have pt-BR: storing the release as Legenda EN would be a guess. The next search tries again.
+    if (description === null) return isAcceptedByTitle ? markerByTitle : null
+    const marker = classifier.classify(title, description)
+    return isTermSearch || isPortugueseMarker(marker) ? marker : null
+  }
+
+  /** Text of the release description; null when the page could not be read. */
+  private async fetchDescription(url: string): Promise<string | null> {
     try {
-      const page = await axios.get(url).then((res) => res.data)
-      const html = load(page)
-      const tableDescription = html('#torrent-description')
-      const listTags = this.acceptedTags
-      for (const item of tableDescription) {
-        if (item.children.length === 1) {
-          const child = item.children[0] as any
-          if (!child?.data) continue
-          const text = child.data?.toLowerCase()
-          if (!text) continue
-          const textSplited = text.split('\n').filter((item: string) => !!item)
-          const subtitle = textSplited.find((item: string) => item.includes('subtitle'))
-          if (!subtitle) continue
-          if (!listTags.some((tag) => subtitle.replace(/\*/gm, '').includes(tag))) continue
-          return true
-        }
-      }
-      return false
-    } catch {
-      return false
+      const { data } = await axios.get(url)
+      const description = load(data)('#torrent-description')
+      return description.length ? description.text() : null
+    } catch (error) {
+      this.logger.warn(`Nyaa description failed: ${url}: ${(error as Error)?.message}`)
+      return null
+    }
+  }
+
+  /** One release whose .torrent fails is skipped, so it does not end the scan for the others. */
+  private async fetchMagnet(item: any): Promise<string | null> {
+    try {
+      const magnet = await this.torrentService.magnetByLinkFile(item.link)
+      await this.torrentService.magnetInfo(magnet)
+      return magnet
+    } catch (error) {
+      this.logger.warn(`Nyaa torrent failed: ${item.link}: ${(error as Error)?.message}`)
+      return null
     }
   }
 }

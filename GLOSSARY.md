@@ -28,6 +28,18 @@ _Avoid_: cache de busca
 Estado em que a Fonte recusou o acesso (ex.: firewall do site) e o sistema suspende toda requisição a ela até expirar.
 _Avoid_: lock, ban, travamento
 
+**Marcador de idioma**:
+O que o Lançamento oferece em português ou inglês, anotado no título enviado ao Sonarr: Legenda PT-BR, Legenda EN ou Dublado PT-BR.
+_Avoid_: tag de idioma, flag
+
+**Legenda EN**:
+Lançamento sem pt-BR mas com legenda em inglês, pelo título, pela descrição ou por ser de um grupo que legenda em inglês.
+_Avoid_: multi-sub, inglês
+
+**Dublado PT-BR**:
+Lançamento com áudio em português, pelo título ou pela linha de áudio da descrição.
+_Avoid_: dual audio, dub
+
 **Tamanho do lançamento**:
 Tamanho total dos arquivos de um lançamento, como a Fonte informa.
 _Avoid_: peso, size

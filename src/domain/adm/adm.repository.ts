@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { PrismaService } from '../../infra/database/prisma.service'
+import { markerOfTrustedTitle, parseLanguageMarker } from '../../utils/language-marker'
 import { infohashOf } from '../../utils/release-identity'
 
 @Injectable()
@@ -16,8 +17,15 @@ export class AdmRepository {
     }
   }
 
-  async insert(data: { magnet: string; pubDate: Date; title: string; size?: bigint | null }) {
-    await this.prisma.torrent.create({ data: { ...data, infohash: infohashOf(data.magnet) } })
+  async insert(data: {
+    magnet: string
+    pubDate: Date
+    title: string
+    size?: bigint | null
+    languageMarker?: string | null
+  }) {
+    const languageMarker = parseLanguageMarker(data.languageMarker) ?? markerOfTrustedTitle(data.title)
+    await this.prisma.torrent.create({ data: { ...data, infohash: infohashOf(data.magnet), languageMarker } })
   }
 
   async deleteAll() {
@@ -30,6 +38,15 @@ export class AdmRepository {
 
   async insertVerifyTags(data: { tag: string }[]) {
     await this.prisma.verifyTags.createMany({ data })
+  }
+
+  /** Some groups come with the migration, so one that is already there is not an error. */
+  async insertEnglishGroups(data: { tag: string }[]) {
+    await this.prisma.englishGroups.createMany({ data, skipDuplicates: true })
+  }
+
+  async listEnglishGroups() {
+    return this.prisma.englishGroups.findMany({ select: { tag: true } })
   }
 
   async listAcceptedTags() {

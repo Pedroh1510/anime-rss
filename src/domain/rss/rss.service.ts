@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
+import { seriesTerm, withSeasonEpisode } from '../../utils/feed-title'
+import { titleWithMarker } from '../../utils/language-marker'
 import { ScanJobService } from '../extractor/scan-job.service'
 import { TorrentService } from '../shared/torrent.service'
 import { XmlService } from '../shared/xml.service'
@@ -26,8 +28,7 @@ export class RssService {
     isScan?: string | boolean
   }) {
     const { scanAllItems = true, isScan = true } = data
-    let term = data.q ?? data.term
-    if (term) term = term.replace(/ [sS]\d{1,}(.*)/g, '')
+    const term = seriesTerm(data.q ?? data.term)
 
     this.logger.log(`List -> with term ${term}`)
 
@@ -51,7 +52,7 @@ export class RssService {
     isScan?: string | boolean
   }) {
     const items = await this.list(data)
-    return this.xmlService.buildToRss({ items })
+    return this.xmlService.buildToRss({ items: items.map((item) => ({ ...item, title: titleWithMarker(item) })) })
   }
 
   async listAll() {
@@ -83,7 +84,7 @@ export class RssService {
         ...item,
         page: `http://${host}:${port}/${item.id}`,
         id: await this.torrentService.magnetInfo(item.magnet),
-        title: this.formatTitle(item),
+        title: withSeasonEpisode(item.title),
       }))
     )
 
@@ -96,18 +97,5 @@ export class RssService {
       }
     }
     return items
-  }
-
-  private formatTitle({ title }: { title: string }): string {
-    const reg = /\dnd Season - (\d){2}/
-    const result = title.match(reg)
-    if (result !== null) {
-      const q = result[0]
-      const ep = q.split(' - ').pop()
-      const session = q.split('nd').shift()
-      title = title.replace(q, `${result[0]} - ${session}x${ep}`)
-      title = title.replace(reg, '')
-    }
-    return title
   }
 }

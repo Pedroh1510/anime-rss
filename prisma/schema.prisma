@@ -8,18 +8,26 @@ datasource db {
 }
 
 model Torrent {
-  id       Int      @id @default(autoincrement())
-  magnet   String
+  id             Int      @id @default(autoincrement())
+  magnet         String
   /// Unique only where infohash is null: a partial index Prisma cannot declare, created in the migration.
-  title    String
+  title          String
   /// Identity of the Lançamento: 40 lowercase hex chars; null when the magnet has no btih.
-  infohash String?  @unique
-  pubDate  DateTime
+  infohash       String?  @unique
+  pubDate        DateTime
   /// Bytes, as the Fonte reports it; null when unknown.
-  size     BigInt?
+  size           BigInt?
+  /// Marcador de idioma: 'Legenda PT-BR', 'Legenda EN' or 'Dublado PT-BR'; null shows no marker.
+  languageMarker String?
 }
 
 model AcceptedTags {
+  id  Int    @id @default(autoincrement())
+  tag String @unique
+}
+
+/// Release groups that always subtitle in English.
+model EnglishGroups {
   id  Int    @id @default(autoincrement())
   tag String @unique
 }

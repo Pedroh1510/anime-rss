@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 
 import { countSourceError } from '../../infra/telemetry/business'
 import { DateFormatter } from '../../utils/date-formatter'
+import { createLanguageClassifier, markerOfTrustedTitle } from '../../utils/language-marker'
 import { parseReleaseSize } from '../../utils/release-size'
 import { decodeEntryTitle } from '../../utils/title-entities'
 import { XmlService } from '../shared/xml.service'
@@ -48,14 +49,20 @@ export class EraiService {
   async *extractor(term?: string): AsyncGenerator<ExtractedItem> {
     const entries = await this.fetchEntries(term)
     if (!entries.length) return
-    const acceptedTags = await this.loadAcceptedTags()
+    const { isPortuguese } = createLanguageClassifier({
+      acceptedTags: await this.loadAcceptedTags(),
+      englishGroups: [],
+    })
     for (const entry of entries) {
-      if (!this.isAccepted(entry['erai:subtitles'], acceptedTags)) continue
+      const subtitles = entry['erai:subtitles']
+      // The feed is already filtered to br server-side; missing subtitles must not drop the item.
+      if (subtitles && !isPortuguese(subtitles)) continue
       yield {
         title: entry.title,
         link: entry.link,
         date: this.parseDate(entry.pubDate),
         size: parseReleaseSize(entry['erai:size']),
+        languageMarker: markerOfTrustedTitle(String(entry.title)),
       }
     }
   }
@@ -92,13 +99,6 @@ export class EraiService {
   private async loadAcceptedTags(): Promise<string[]> {
     const { accepted } = await this.repository.listTags()
     return [...accepted.map((item) => item.tag), ...ALWAYS_ACCEPTED_SUBS]
-  }
-
-  // The feed is already filtered to br server-side; missing subtitles must not drop the item.
-  private isAccepted(subtitles: string | undefined, acceptedTags: string[]): boolean {
-    if (!subtitles) return true
-    const normalized = subtitles.toLowerCase()
-    return acceptedTags.some((tag) => normalized.includes(tag))
   }
 
   private parseDate(pubDate: string): Date {
