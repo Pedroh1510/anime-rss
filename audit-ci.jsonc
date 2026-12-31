@@ -3,5 +3,11 @@
 {
   "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
   "high": true,
-  "allowlist": []
+  "allowlist": [
+    // domutils 3.2.2 via cheerio 1.2.0 (latest): fixed only in domutils 4.1.0 (major), which breaks cheerio 1.2.0. Waiting for a new cheerio release.
+    // 42h4 (removeSubsets) runs on every cheerio selector over Fonte HTML: moe.service.ts (the only .find()) and nyaa.service.ts, both in src/domain/extractor. Worst case is a passing outage. revisar até 2027-01-22
+    "GHSA-42h4-gpjh-8xhf",
+    // 67qx (getFeed) is not used by this project. revisar até 2027-01-22
+    "GHSA-67qx-9g9r-35qr"
+  ]
 }

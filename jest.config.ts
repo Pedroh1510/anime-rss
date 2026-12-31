@@ -43,7 +43,6 @@ const config: Config = {
     '!src/**/*.spec.ts',
     '!src/**/index.ts',
     '!src/domain/extractor/erai.service.ts',
-    '!src/domain/extractor/moe.service.ts',
     '!src/domain/extractor/n8n.service.ts',
     '!src/domain/extractor/nyaa.service.ts',
     '!src/domain/extractor/extractor.service.ts',

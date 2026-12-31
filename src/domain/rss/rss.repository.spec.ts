@@ -54,14 +54,38 @@ describe('RssRepository', () => {
     })
   })
 
+  // Prisma returns BIGINT as BigInt, which JSON.stringify rejects in /rss/json, /rss/all and POST /rss.
+  describe('size', () => {
+    it.each([
+      [8160437862n, 8160437862],
+      [null, null],
+    ])('devolve size %p como %p, serializável em JSON', async (stored, size) => {
+      prisma.torrent.findMany.mockResolvedValue([{ id: 1, size: stored }])
+      prisma.torrent.create.mockResolvedValue({ id: 1, size: stored })
+      const created = await repository.create({ title: 'a', magnet: 'b', pubDate: new Date() })
+
+      expect(await repository.list({})).toEqual([{ id: 1, size }])
+      expect(await repository.listAll()).toEqual([{ id: 1, size }])
+      expect(JSON.parse(JSON.stringify(created))).toEqual({ id: 1, size })
+    })
+  })
+
   describe('create', () => {
     const data = { title: 'Frieren - 01', magnet: 'magnet:?xt=urn:btih:abc', pubDate: new Date('2026-10-05T12:00:00Z') }
 
     it('create insere o torrent', async () => {
-      prisma.torrent.create.mockResolvedValue({ id: 1, ...data })
+      prisma.torrent.create.mockResolvedValue({ id: 1, ...data, size: null })
 
-      await expect(repository.create(data)).resolves.toEqual({ id: 1, ...data })
-      expect(prisma.torrent.create).toHaveBeenCalledWith({ data })
+      await expect(repository.create(data)).resolves.toEqual({ id: 1, ...data, size: null })
+      expect(prisma.torrent.create).toHaveBeenCalledWith({ data: { ...data, infohash: null } })
+    })
+
+    it('create grava o infohash normalizado do magnet', async () => {
+      prisma.torrent.create.mockResolvedValue({ id: 1, ...data, size: null })
+      const magnet = `magnet:?xt=urn:btih:${'A'.repeat(40)}`
+
+      await repository.create({ ...data, magnet })
+      expect(prisma.torrent.create).toHaveBeenCalledWith({ data: { ...data, magnet, infohash: 'a'.repeat(40) } })
     })
 
     it('create converte P2002 em ConflictException', async () => {
@@ -71,7 +95,7 @@ describe('RssRepository', () => {
 
       const error = await repository.create(data).catch((e) => e)
       expect(error).toBeInstanceOf(ConflictException)
-      expect(error.message).toEqual('Torrent with title Frieren - 01 already exists')
+      expect(error.message).toEqual('Torrent Frieren - 01 already exists')
     })
 
     it('create relança erros que não são P2002', async () => {
@@ -81,10 +105,11 @@ describe('RssRepository', () => {
       await expect(repository.create(data)).rejects.toBe(original)
     })
 
-    it('schema mantém title único em Torrent', () => {
+    it('schema identifica o Torrent pelo infohash, não pelo título', () => {
       const schema = readFileSync(join(__dirname, '../../../prisma/schema.prisma'), 'utf-8')
       const torrentModel = schema.match(/model Torrent \{[^}]*\}/)?.[0] ?? ''
-      expect(torrentModel).toMatch(/title\s+String\s+@unique/)
+      expect(torrentModel).toMatch(/infohash\s+String\?\s+@unique/)
+      expect(torrentModel).not.toMatch(/title\s+String\s+@unique/)
     })
   })
 })

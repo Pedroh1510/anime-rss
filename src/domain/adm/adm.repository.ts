@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { PrismaService } from '../../infra/database/prisma.service'
+import { infohashOf } from '../../utils/release-identity'
 
 @Injectable()
 export class AdmRepository {
@@ -15,8 +16,8 @@ export class AdmRepository {
     }
   }
 
-  async insert(data: { magnet: string; pubDate: Date; title: string }) {
-    await this.prisma.torrent.create({ data })
+  async insert(data: { magnet: string; pubDate: Date; title: string; size?: bigint | null }) {
+    await this.prisma.torrent.create({ data: { ...data, infohash: infohashOf(data.magnet) } })
   }
 
   async deleteAll() {

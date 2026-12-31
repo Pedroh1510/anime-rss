@@ -1,19 +1,44 @@
 import { Injectable } from '@nestjs/common'
+import { Prisma } from '@prisma/client'
 
 import { PrismaService } from '../../infra/database/prisma.service'
+import { infohashOf, mergeRelease, releaseTitle } from '../../utils/release-identity'
+
+/** One release read from a Fonte; `size` is in bytes, null when the Fonte does not report it. */
+export interface ExtractedItem {
+  title: string
+  link: string
+  date: Date
+  size?: number | null
+  /** Search term to put in front of the title; set only when the title does not already contain it. */
+  term?: string
+}
 
 @Injectable()
 export class ExtractorRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async save(item: { title: string; link: string; date: Date }): Promise<void> {
-    await this.prisma.torrent
-      .upsert({
-        where: { title: item.title },
-        create: { magnet: item.link, title: item.title, pubDate: item.date },
-        update: {},
-      })
-      .catch(() => {})
+  /** Saves one row per infohash (per title when the magnet has none), merging what each sighting brings. */
+  async save(item: ExtractedItem): Promise<void> {
+    const infohash = infohashOf(item.link)
+    const title = releaseTitle(item)
+    await this.prisma.$transaction(async (tx) => {
+      // Varredura and Busca workers run at the same time; without the lock both could read "not stored yet".
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${infohash ?? title}))`
+      const stored = await tx.torrent.findFirst({ where: infohash ? { infohash } : { infohash: null, title } })
+      if (stored) {
+        await tx.torrent.update({ where: { id: stored.id }, data: this.changesFor(stored, item) })
+        return
+      }
+      const size = item.size == null ? null : BigInt(item.size)
+      await tx.torrent.create({ data: { magnet: item.link, title, infohash, pubDate: item.date, size } })
+    })
+  }
+
+  private changesFor(stored: Prisma.TorrentGetPayload<object>, item: ExtractedItem): Prisma.TorrentUpdateInput {
+    const { title, magnet, size } = mergeRelease(stored, item)
+    // Same title is weak evidence of same content, so another magnet's trackers are not mixed in.
+    return stored.infohash ? { title, magnet, size } : { size }
   }
 
   async listTags() {
