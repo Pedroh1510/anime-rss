@@ -108,6 +108,16 @@ describe('TorznabService', () => {
       expect(result).toContain('name="magneturl" value="magnet:?xt=urn:btih:abc"')
     })
 
+    it('todo atributo tem valor: o Sonarr recusa o feed inteiro se um vier sozinho', async () => {
+      const item = { id: 1, title: 'Foo - 01', magnet: 'magnet:?xt=urn:btih:abc', pubDate: new Date(), size: null }
+      const repository = { search: jest.fn().mockResolvedValue([item]), count: jest.fn().mockResolvedValue(1) }
+      const { service } = await buildModule({ repository })
+
+      const xml = await service.handle({ t: 'search' })
+
+      expect(xml).toContain('<guid isPermaLink="true">')
+    })
+
     const searchWithSize = async (size: number | null) => {
       const repository = makeRepository()
       const item = { id: 1, title: 'Naruto - 01', magnet: 'magnet:?xt=1', pubDate: new Date('2024-01-01'), size }
