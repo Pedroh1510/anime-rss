@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 
 import { PrismaService } from '../../infra/database/prisma.service'
+import { markerOfTrustedTitle } from '../../utils/language-marker'
 import { infohashOf } from '../../utils/release-identity'
 import { withNumericSize } from '../../utils/release-size'
 
@@ -32,8 +33,8 @@ export class RssRepository {
   // the loser gets P2002, mapped to 409.
   async create(data: { title: string; magnet: string; pubDate: Date }) {
     try {
-      const infohash = infohashOf(data.magnet)
-      return withNumericSize(await this.prisma.torrent.create({ data: { ...data, infohash } }))
+      const row = { ...data, infohash: infohashOf(data.magnet), languageMarker: markerOfTrustedTitle(data.title) }
+      return withNumericSize(await this.prisma.torrent.create({ data: row }))
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException(`Torrent ${data.title} already exists`)

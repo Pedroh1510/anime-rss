@@ -115,7 +115,11 @@ describe('migração do infohash', () => {
 
 describe('ExtractorRepository.save num Postgres real', () => {
   const save = (item: { title: string; link: string; term?: string; size?: number }) =>
-    new ExtractorRepository(prisma as unknown as PrismaService).save({ ...item, date: day(9) })
+    new ExtractorRepository(prisma as unknown as PrismaService).save({
+      ...item,
+      date: day(9),
+      languageMarker: 'Legenda PT-BR',
+    })
   const scan = (digit: string) => ({ title: '[S] Sousou - 09', link: magnetOf(hashOf(digit), '&tr=a'), size: 10 })
   const search = (digit: string) => ({ ...scan(digit), link: magnetOf(hashOf(digit), '&tr=b'), term: 'Frieren' })
   const find = (digit: string) => prisma.torrent.findMany({ where: { infohash: hashOf(digit) } })

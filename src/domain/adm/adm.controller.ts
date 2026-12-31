@@ -46,10 +46,14 @@ export class AdmController {
       properties: {
         acceptedTags: { type: 'array', items: { type: 'string' } },
         verifyTags: { type: 'array', items: { type: 'string' } },
+        englishGroups: { type: 'array', items: { type: 'string' } },
       },
     },
   })
-  async insertTags(@Body() body: { acceptedTags?: string[]; verifyTags?: string[] }, @Res() res: Response) {
+  async insertTags(
+    @Body() body: { acceptedTags?: string[]; verifyTags?: string[]; englishGroups?: string[] },
+    @Res() res: Response
+  ) {
     await this.admService.insertTags(body)
     res.status(201).end()
   }

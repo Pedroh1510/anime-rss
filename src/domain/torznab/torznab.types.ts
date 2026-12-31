@@ -14,4 +14,5 @@ export interface TorrentRecord {
   magnet: string
   pubDate: Date
   size: number | null
+  languageMarker: string | null
 }

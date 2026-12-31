@@ -153,6 +153,38 @@ describe('RssService', () => {
     })
   })
 
+  describe('Marcador de idioma', () => {
+    const magnet = 'magnet:?xt=urn:btih:abc'
+    const pubDate = new Date('2026-12-31T00:00:00Z')
+    const rows = [
+      { id: 1, magnet, pubDate, title: '[SubsPlease] Foo - 12 (1080p)', languageMarker: 'Legenda EN' },
+      { id: 2, magnet, pubDate, title: '[X] Foo 2nd Season - 05 [PT-BR]', languageMarker: 'Legenda PT-BR' },
+      { id: 3, magnet, pubDate, title: '[X] Foo - 01 Dublado', languageMarker: 'Dublado PT-BR' },
+      { id: 4, magnet, pubDate, title: '[X] Foo - 02', languageMarker: null },
+    ]
+    const buildWithRows = async () => {
+      const repository = makeRssRepo()
+      repository.list.mockResolvedValue(rows)
+      const { service } = await buildModule({ repository, xmlService: new XmlService(new ConfigService()) })
+      return service
+    }
+
+    it('vai no fim do título do XML', async () => {
+      const xml = await (await buildWithRows()).listAsXml({ isScan: false })
+      expect([...xml.matchAll(/<title>(\[.*)<\/title>/g)].map((match) => match[1])).toEqual([
+        '[SubsPlease] Foo - 12 (1080p) [Legenda EN]',
+        '[X] Foo  - 2x05 [PT-BR] [Legenda PT-BR]',
+        '[X] Foo - 01 Dublado [Dublado PT-BR]',
+        '[X] Foo - 02',
+      ])
+    })
+
+    it('no JSON fica num campo próprio, e o título não muda', async () => {
+      const [first] = await (await buildWithRows()).list({ isScan: false })
+      expect(first).toMatchObject({ title: '[SubsPlease] Foo - 12 (1080p)', languageMarker: 'Legenda EN' })
+    })
+  })
+
   describe('create', () => {
     const magnet = `magnet:?xt=urn:btih:${'a'.repeat(40)}`
 

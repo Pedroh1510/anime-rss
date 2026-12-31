@@ -82,12 +82,23 @@ export class AdmService {
     return { totalInserted }
   }
 
-  async insertTags({ acceptedTags, verifyTags }: { acceptedTags?: string[]; verifyTags?: string[] }) {
+  async insertTags({
+    acceptedTags,
+    verifyTags,
+    englishGroups,
+  }: {
+    acceptedTags?: string[]
+    verifyTags?: string[]
+    englishGroups?: string[]
+  }) {
     if (acceptedTags?.length) {
       await this.repository.insertAcceptedTags(acceptedTags.map((tag) => ({ tag }))).catch(() => {})
     }
     if (verifyTags?.length) {
       await this.repository.insertVerifyTags(verifyTags.map((tag) => ({ tag }))).catch(() => {})
+    }
+    if (englishGroups?.length) {
+      await this.repository.insertEnglishGroups(englishGroups.map((tag) => ({ tag })))
     }
   }
 
@@ -95,6 +106,7 @@ export class AdmService {
     return {
       verifyTags: await this.repository.listVerifyTags(),
       acceptedTags: await this.repository.listAcceptedTags(),
+      englishGroups: await this.repository.listEnglishGroups(),
     }
   }
 

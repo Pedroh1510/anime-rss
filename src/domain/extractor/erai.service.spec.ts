@@ -26,7 +26,7 @@ class FakeGuard {
 
 class FakeTagRepository {
   async listTags() {
-    return { accepted: [{ tag: 'pt-br' }], verify: [] }
+    return { accepted: [{ tag: 'PT-BR' }], verify: [], englishGroups: [{ tag: 'Erai-raws' }] }
   }
 }
 
@@ -69,8 +69,18 @@ describe('EraiService.extractor', () => {
         link: 'magnet:?xt=urn:btih:AAA',
         date: new Date('2023-09-29T16:00:00Z'),
         size: null,
+        languageMarker: 'Legenda PT-BR',
       },
     ])
+  })
+
+  it.each([
+    ['[br][us]', 'Frieren Dublado', 'Dublado PT-BR'],
+    ['Português', 'Frieren', 'Legenda PT-BR'],
+    ['[POR-BR]', 'Frieren', 'Legenda PT-BR'],
+  ])('legendas %s, título %s → %s', async (subtitles, title, languageMarker) => {
+    const { service } = buildService('ok', rssWith(BR_ITEM.replace('[br][us]', subtitles).replace('Frieren', title)))
+    await expect(collect(service.extractor('frieren'))).resolves.toMatchObject([{ languageMarker }])
   })
 
   // Real feed sample from https://github.com/Jackett/Jackett/issues/12486; the same infohash

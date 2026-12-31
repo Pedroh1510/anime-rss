@@ -8,9 +8,13 @@ import { ExtractorRepository } from './extractor.repository'
 import { NyaaService } from './nyaa.service'
 
 const mockGet = jest.fn()
+const mockGetPage = jest.fn()
 jest.mock('axios', () => ({
   __esModule: true,
-  default: { create: () => ({ get: (...args: unknown[]) => mockGet(...args) }) },
+  default: {
+    create: () => ({ get: (...args: unknown[]) => mockGet(...args) }),
+    get: (...args: unknown[]) => mockGetPage(...args),
+  },
 }))
 
 class FakeTorrentService {
@@ -27,7 +31,7 @@ class FakeTagRepository {
   constructor(private readonly acceptedTag: string) {}
 
   async listTags() {
-    return { accepted: [{ tag: this.acceptedTag }], verify: [] }
+    return { accepted: [{ tag: this.acceptedTag }], verify: [], englishGroups: [{ tag: 'SubsPlease' }] }
   }
 }
 
@@ -110,5 +114,93 @@ describe('NyaaService.extractor com entidades HTML no título', () => {
   it('compara o termo e as tags com o título já convertido', async () => {
     const [item] = await extractAll(REAL_FEED, '"revo barai"', 'wa "Revo Barai"')
     expect(item).toMatchObject({ title: REAL_TITLES[0], term: undefined })
+  })
+})
+
+/** The description pages of nyaa.si, by release title; one without a page fails like a network error. */
+class FakeNyaaSite {
+  readonly openedPages: string[] = []
+
+  constructor(private readonly releases: { title: string; description?: string }[]) {}
+
+  feed(): string {
+    const items = this.releases.map(
+      ({ title }, id) => `<item><title>${title}</title><link>https://nyaa.si/download/${id}.torrent</link>
+<guid>https://nyaa.si/view/${id}</guid><pubDate>Fri, 29 Sep 2023 16:00:00 -0000</pubDate></item>`
+    )
+    return `<rss><channel>${items.join('')}</channel></rss>`
+  }
+
+  async openPage(url: string): Promise<{ data: string }> {
+    this.openedPages.push(url)
+    const description = this.releases[Number(url.split('/').pop())]?.description
+    if (description === undefined) throw new Error('timeout')
+    return { data: `<html><body><div class="panel-body" id="torrent-description">${description}</div></body></html>` }
+  }
+}
+
+describe('NyaaService.extractor e o Marcador de idioma', () => {
+  const extractMarkers = async (site: FakeNyaaSite, term?: string, processAll = true) => {
+    mockGetPage.mockImplementation((url: string) => site.openPage(url))
+    const markers: unknown[] = []
+    for await (const item of buildService(site.feed(), 'pt-br').extractor(term, processAll)) {
+      markers.push([item.title, item.languageMarker])
+    }
+    return markers
+  }
+
+  const RELEASES = [
+    { title: '[SubsPlease] Foo - 01', description: '#### No description.' },
+    { title: '[X] Foo - 02', description: '**Audio:** Japanese\n**Subtitles:** English, Thai' },
+    { title: '[X] Foo - 03', description: '**Subtitles:** English, Portuguese(Brazil)' },
+    { title: '[X] Foo - 04', description: '**Audio:** Japanese, Portuguese\n**Subtitles:** English' },
+    { title: '[X] Foo - 05 [PT-BR]' },
+    { title: '[X] Foo - 06 Dublado' },
+    { title: '[X] Foo - 07 RAW', description: 'Raw file' },
+  ]
+  const PORTUGUESE_RELEASES = [
+    ['[X] Foo - 03', 'Legenda PT-BR'],
+    ['[X] Foo - 04', 'Dublado PT-BR'],
+    ['[X] Foo - 05 [PT-BR]', 'Legenda PT-BR'],
+    ['[X] Foo - 06 Dublado', 'Dublado PT-BR'],
+  ]
+
+  it('na busca por termo, guarda também a Legenda EN', async () => {
+    await expect(extractMarkers(new FakeNyaaSite(RELEASES), 'foo')).resolves.toEqual([
+      ['[SubsPlease] Foo - 01', 'Legenda EN'],
+      ['[X] Foo - 02', 'Legenda EN'],
+      ...PORTUGUESE_RELEASES,
+    ])
+  })
+
+  it('na Varredura, não guarda Legenda EN', async () => {
+    await expect(extractMarkers(new FakeNyaaSite(RELEASES))).resolves.toEqual(PORTUGUESE_RELEASES)
+  })
+
+  it('sem scanAllItems, só abre a página de quem precisa e não guarda Legenda EN', async () => {
+    const site = new FakeNyaaSite(RELEASES)
+    await expect(extractMarkers(site, 'foo', false)).resolves.toEqual(PORTUGUESE_RELEASES.slice(2))
+    expect(site.openedPages).toEqual([])
+  })
+
+  it('confirma na linha de áudio se Multi-Audio com PT-BR é dublado', async () => {
+    const title = 'Foo - 01 [Multi-Audio][PT-BR]'
+    const markerFor = (description?: string) => extractMarkers(new FakeNyaaSite([{ title, description }]))
+    await expect(markerFor('Audio: Japanese, Portuguese')).resolves.toEqual([[title, 'Dublado PT-BR']])
+    await expect(markerFor('Audio: Japanese, English')).resolves.toEqual([[title, 'Legenda PT-BR']])
+    await expect(markerFor(undefined)).resolves.toEqual([[title, 'Legenda PT-BR']])
+  })
+
+  it('não chama de Legenda EN um lançamento cuja descrição não abriu, pois ela pode ter pt-BR', async () => {
+    const site = new FakeNyaaSite([{ title: '[SubsPlease] Foo - 01 [Multi-Subs]' }, RELEASES[4]])
+    await expect(extractMarkers(site, 'foo')).resolves.toEqual([['[X] Foo - 05 [PT-BR]', 'Legenda PT-BR']])
+  })
+
+  it('um .torrent que falha não derruba os outros lançamentos', async () => {
+    const download = jest
+      .spyOn(FakeTorrentService.prototype, 'magnetByLinkFile')
+      .mockRejectedValueOnce(new Error('Error downloading torrent'))
+    await expect(extractMarkers(new FakeNyaaSite(RELEASES))).resolves.toEqual(PORTUGUESE_RELEASES.slice(1))
+    download.mockRestore()
   })
 })

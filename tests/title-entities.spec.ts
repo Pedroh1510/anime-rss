@@ -2,6 +2,7 @@ import { decodeEntryTitle } from '../src/utils/title-entities'
 import { createThrowawayDatabase } from './helpers/throwaway-database'
 
 const MIGRATION = '20261230130000_decode_title_entities'
+const NEXT_MIGRATION = '20261231120000_language_marker'
 const MIGRATION_FILE = `prisma/migrations/${MIGRATION}/migration.sql`
 const ROLLBACK_FILE = `prisma/migrations/${MIGRATION}/rollback.sql`
 
@@ -39,7 +40,9 @@ const ROWS: Row[] = [
 let database: Awaited<ReturnType<typeof createThrowawayDatabase>>
 let prisma: typeof database.prisma
 
-const allRows = () => prisma.torrent.findMany({ orderBy: { id: 'asc' } })
+// The table as it was at this migration: the Prisma client also knows the columns that came later.
+const COLUMNS = { id: true, magnet: true, title: true, infohash: true, pubDate: true, size: true }
+const allRows = () => prisma.torrent.findMany({ select: COLUMNS, orderBy: { id: 'asc' } })
 const backupRows = () => prisma.$queryRaw<{ id: number }[]>`
   SELECT * FROM "Torrent_backup_entidades_20261230" ORDER BY id`
 
@@ -53,10 +56,10 @@ beforeAll(async () => {
   for (const [index, { title, hasInfohash, pubDay = 1, size = null }] of ROWS.entries()) {
     const infohash = hasInfohash ? hashOf(index + 1) : null
     const magnet = infohash ? `magnet:?xt=urn:btih:${infohash}` : `magnet:?dn=${index + 1}`
-    await prisma.torrent.create({ data: { title, magnet, infohash, pubDate: day(pubDay), size } })
+    await prisma.torrent.create({ data: { title, magnet, infohash, pubDate: day(pubDay), size }, select: COLUMNS })
   }
   original = await allRows()
-  database.deployAll()
+  database.deployBefore(NEXT_MIGRATION)
   migrated = await allRows()
 })
 
@@ -94,17 +97,17 @@ describe('migração das entidades HTML', () => {
 
   it('mantém o título único entre linhas sem infohash', async () => {
     const data = { title: "[C] It's", magnet: 'magnet:?dn=x', pubDate: day(1) }
-    await expect(prisma.torrent.create({ data })).rejects.toMatchObject({ code: 'P2002' })
+    await expect(prisma.torrent.create({ data, select: COLUMNS })).rejects.toMatchObject({ code: 'P2002' })
   })
 
   it('pode rodar de novo: não reconverte e corrige o que a versão antiga gravou no intervalo', async () => {
     const late = { title: '[E] &#39;', magnet: `magnet:?xt=urn:btih:${hashOf(99)}`, infohash: hashOf(99) }
-    const { id } = await prisma.torrent.create({ data: { ...late, pubDate: day(1) } })
+    const { id } = await prisma.torrent.create({ data: { ...late, pubDate: day(1) }, select: COLUMNS })
     database.runFile(MIGRATION_FILE)
     const rows = await allRows()
     expect(rows.filter((row) => row.id !== id)).toEqual(migrated)
     expect(rows.find((row) => row.id === id)?.title).toBe("[E] '")
-    await prisma.torrent.delete({ where: { id } })
+    await prisma.torrent.delete({ where: { id }, select: COLUMNS })
     await prisma.$executeRaw`DELETE FROM "Torrent_backup_entidades_20261230" WHERE id = ${id}`
   })
 

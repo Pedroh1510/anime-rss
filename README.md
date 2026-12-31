@@ -160,7 +160,7 @@ Queue monitoring dashboard: `http://localhost:3033/queues` (BullBoard).
 | `DELETE` | `/adm/torrents/:hash`        | Delete a torrent          |
 | `GET`    | `/adm/export-data`           | Export anime data as CSV  |
 | `GET`    | `/adm/tags`                  | List tags                 |
-| `POST`   | `/adm/tags`                  | Create tag                |
+| `POST`   | `/adm/tags`                  | Add `acceptedTags`, `verifyTags` or `englishGroups` |
 | `POST`   | `/adm/cache-clean`           | Clean cache               |
 | `GET`    | `/extractor/scan`            | Trigger RSS scan          |
 | `GET`    | `/extractor/scan-all`        | Trigger full RSS scan     |

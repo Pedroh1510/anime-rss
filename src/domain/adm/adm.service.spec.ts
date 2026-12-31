@@ -13,6 +13,8 @@ const makeAdmRepo = () => ({
   deleteAll: jest.fn().mockResolvedValue(undefined),
   insertAcceptedTags: jest.fn().mockResolvedValue(undefined),
   insertVerifyTags: jest.fn().mockResolvedValue(undefined),
+  insertEnglishGroups: jest.fn().mockResolvedValue(undefined),
+  listEnglishGroups: jest.fn().mockResolvedValue([]),
   listAcceptedTags: jest.fn().mockResolvedValue([]),
   listVerifyTags: jest.fn().mockResolvedValue([]),
 })
@@ -89,14 +91,25 @@ describe('AdmService', () => {
     })
   })
 
+  it('insertTags acrescenta grupos EN e não esconde a falha', async () => {
+    const { service, repository } = await buildModule()
+    await service.insertTags({ englishGroups: ['SubsPlease'] })
+    expect(repository.insertEnglishGroups).toHaveBeenCalledWith([{ tag: 'SubsPlease' }])
+
+    repository.insertEnglishGroups.mockRejectedValue(new Error('db down'))
+    await expect(service.insertTags({ englishGroups: ['ASW'] })).rejects.toThrow('db down')
+  })
+
   describe('listTags', () => {
-    it('should return verifyTags and acceptedTags', async () => {
+    it('should return verifyTags, acceptedTags and englishGroups', async () => {
       const { service, repository } = await buildModule()
       ;(repository.listAcceptedTags as jest.Mock).mockResolvedValue([{ tag: 'a' }])
       ;(repository.listVerifyTags as jest.Mock).mockResolvedValue([{ tag: 'b' }])
+      repository.listEnglishGroups.mockResolvedValue([{ tag: 'c' }])
       await expect(service.listTags()).resolves.toEqual({
         acceptedTags: [{ tag: 'a' }],
         verifyTags: [{ tag: 'b' }],
+        englishGroups: [{ tag: 'c' }],
       })
     })
   })

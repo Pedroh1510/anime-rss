@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config'
 import XMLBuilder from 'fast-xml-builder'
 
 import { DateFormatter } from '../../utils/date-formatter'
+import { seriesTerm, withSeasonEpisode } from '../../utils/feed-title'
+import { isPortugueseMarker, titleWithMarker } from '../../utils/language-marker'
+import { ScanJobService } from '../extractor/scan-job.service'
 import { CATEGORY_ANIME, CATEGORY_TV, DEFAULT_LIMIT, FAKE_PEERS, FAKE_SEEDERS, MAX_LIMIT } from './torznab.constants'
 import { TorznabRepository } from './torznab.repository'
 import { TorznabQuery, TorrentRecord } from './torznab.types'
@@ -13,6 +16,7 @@ export class TorznabService {
 
   constructor(
     private readonly repository: TorznabRepository,
+    private readonly scanJobService: ScanJobService,
     private readonly config: ConfigService
   ) {}
 
@@ -25,9 +29,12 @@ export class TorznabService {
   }
 
   private async search(query: TorznabQuery): Promise<string> {
-    const term = this.extractTerm(query.q)
+    const term = seriesTerm(query.q)
     const take = this.resolveLimit(query.limit)
     const skip = this.resolveOffset(query.offset)
+
+    // Sonarr pages through the results; only the first page is a new search.
+    if (term && skip === 0) await this.enqueueScan(term)
 
     const [items, total] = await Promise.all([
       this.repository.search({ term, skip, take }),
@@ -37,9 +44,12 @@ export class TorznabService {
     return this.buildResultsXml({ items, total, offset: skip })
   }
 
-  private extractTerm(q?: string): string | undefined {
-    if (!q) return undefined
-    return q.replace(/ [sS]\d{1,}(.*)/g, '')
+  private async enqueueScan(term: string): Promise<void> {
+    try {
+      await this.scanJobService.enqueueScan(term, { scanAllItems: true })
+    } catch (error) {
+      this.logger.warn(`enqueueScan failed: ${(error as Error)?.message}`)
+    }
   }
 
   private resolveLimit(limit?: string): number {
@@ -106,7 +116,7 @@ export class TorznabService {
     const hasSize = Boolean(item.size)
 
     return {
-      title: item.title,
+      title: titleWithMarker({ ...item, title: withSeasonEpisode(item.title) }),
       guid: { '@_isPermaLink': 'true', '#text': page },
       link: item.magnet,
       pubDate: dateFormatted,
@@ -120,6 +130,8 @@ export class TorznabService {
       'torznab:attr': [
         { '@_name': 'category', '@_value': String(CATEGORY_ANIME) },
         ...(hasSize ? [{ '@_name': 'size', '@_value': String(item.size) }] : []),
+        // Sonarr reads it as the Internal flag and, unlike the title, keeps it with the imported file.
+        ...(isPortugueseMarker(item.languageMarker) ? [{ '@_name': 'tag', '@_value': 'internal' }] : []),
         { '@_name': 'seeders', '@_value': String(FAKE_SEEDERS) },
         { '@_name': 'peers', '@_value': String(FAKE_SEEDERS + FAKE_PEERS) },
         { '@_name': 'magneturl', '@_value': item.magnet },
