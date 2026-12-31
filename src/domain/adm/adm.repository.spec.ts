@@ -9,7 +9,7 @@ describe('AdmRepository.insert', () => {
 
     await repository.insert(row)
     expect(create).toHaveBeenCalledWith({
-      data: { ...row, infohash: 'a'.repeat(40), languageMarker: 'Legenda PT-BR' },
+      data: { ...row, infohash: 'a'.repeat(40), languageMarker: 'Legenda PT-BR', searchTerm: null },
     })
   })
 
@@ -25,5 +25,18 @@ describe('AdmRepository.insert', () => {
 
     await repository.insert({ title, magnet: 'magnet:?dn=a', pubDate: new Date(), languageMarker })
     expect(create.mock.calls[0][0].data.languageMarker).toBe(expected)
+  })
+
+  // An empty CSV cell comes as ''.
+  it.each([
+    [undefined, null],
+    ['', null],
+    ['Frieren', 'Frieren'],
+  ])('importa o termo de busca %p como %p', async (searchTerm, expected) => {
+    const create = jest.fn().mockResolvedValue(undefined)
+    const repository = new AdmRepository({ torrent: { create } } as unknown as PrismaService)
+
+    await repository.insert({ title: '[A] Sousou', magnet: 'magnet:?dn=a', pubDate: new Date(), searchTerm })
+    expect(create.mock.calls[0][0].data.searchTerm).toBe(expected)
   })
 })

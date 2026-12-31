@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing'
 
 import { PrismaService } from '../../infra/database/prisma.service'
+import { matchesTerm } from '../../utils/term-filter'
 import { TorznabRepository } from './torznab.repository'
 
 const makePrismaMock = () => ({
@@ -35,7 +36,7 @@ describe('TorznabRepository', () => {
     it('filtra por title contains quando term informado', async () => {
       await repository.search({ term: 'naruto', skip: 0, take: 50 })
       expect(prisma.torrent.findMany).toHaveBeenCalledWith({
-        where: { title: { contains: 'naruto', mode: 'insensitive' } },
+        where: matchesTerm('naruto'),
         orderBy: { id: 'desc' },
         skip: 0,
         take: 50,
@@ -57,7 +58,7 @@ describe('TorznabRepository', () => {
     it('conta com filtro quando term informado', async () => {
       await repository.count({ term: 'naruto' })
       expect(prisma.torrent.count).toHaveBeenCalledWith({
-        where: { title: { contains: 'naruto', mode: 'insensitive' } },
+        where: matchesTerm('naruto'),
       })
     })
   })

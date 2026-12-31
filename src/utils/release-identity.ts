@@ -14,6 +14,7 @@ interface StoredRelease {
   title: string
   magnet: string
   size: bigint | null
+  searchTerm: string | null
 }
 
 function base32ToHex(text: string): string {
@@ -55,12 +56,9 @@ export function mergeTrackers(base: string, other: string): string {
   return [...baseParams.filter((param) => !TRACKER_PARAM.test(param)), ...uniqueTrackers].join('&')
 }
 
-/**
- * Title as stored: the term, when there is one, goes in front so Sonarr finds the release by the name it searched.
- * @example releaseTitle({ title: '[A] Sousou - 01', term: 'Frieren' }) // 'Frieren [A] Sousou - 01'
- */
-export function releaseTitle({ title, term }: Pick<IncomingRelease, 'title' | 'term'>): string {
-  return `${term ?? ''} ${title.trim()}`.trim()
+/** Termo de busca to store; null when the release came without one. */
+export function searchTermOf({ term }: Pick<IncomingRelease, 'term'>): string | null {
+  return term?.trim() || null
 }
 
 function largestSize(known: bigint | null, incoming: number | null | undefined): bigint | null {
@@ -70,15 +68,17 @@ function largestSize(known: bigint | null, incoming: number | null | undefined):
 }
 
 /**
- * Combines a stored Lançamento with a new sighting of the same infohash. A title with a term replaces an original
- * one and is never replaced; the magnet keeps the `dn` that came with the chosen title.
+ * Combines a stored Lançamento with a new sighting of the same infohash. The stored title, term and `dn` stay; the
+ * new term only fills an empty one. Older versions stored the term in front of the title: it goes to its place.
  */
 export function mergeRelease(stored: StoredRelease, incoming: IncomingRelease): StoredRelease {
-  const hasStoredTerm = stored.title.endsWith(` ${incoming.title.trim()}`)
-  const isTitleReplaced = Boolean(incoming.term?.trim()) && !hasStoredTerm
+  const originalTitle = incoming.title.trim()
+  const hasTermInTitle = stored.title.endsWith(` ${originalTitle}`)
+  const termInTitle = hasTermInTitle ? stored.title.slice(0, -originalTitle.length).trim() : null
   return {
-    title: isTitleReplaced ? releaseTitle(incoming) : stored.title,
-    magnet: isTitleReplaced ? mergeTrackers(incoming.link, stored.magnet) : mergeTrackers(stored.magnet, incoming.link),
+    title: hasTermInTitle ? originalTitle : stored.title,
+    searchTerm: stored.searchTerm ?? termInTitle ?? searchTermOf(incoming),
+    magnet: mergeTrackers(stored.magnet, incoming.link),
     size: largestSize(stored.size, incoming.size),
   }
 }

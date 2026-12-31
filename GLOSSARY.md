@@ -20,6 +20,10 @@ _Avoid_: scan (genérico), cron
 Consulta a uma Fonte por um termo vindo do Sonarr, para alcançar lançamentos antigos (histórico).
 _Avoid_: pesquisa, query
 
+**Termo de busca**:
+O nome da série que trouxe um Lançamento numa Busca por termo, guardado junto quando o título do Lançamento não traz esse nome; serve para achar o Lançamento de novo, sem mudar o título.
+_Avoid_: prefixo, alias, tag
+
 **Cooldown de termo**:
 Período em que um mesmo termo não é buscado de novo na mesma Fonte.
 _Avoid_: cache de busca

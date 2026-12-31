@@ -127,15 +127,15 @@ describe('ExtractorRepository.save num Postgres real', () => {
   it.each([
     ['Varredura depois Busca', 'a', [scan('a'), search('a')]],
     ['Busca depois Varredura', 'b', [search('b'), scan('b')]],
-  ])('%s: uma linha, com termo no título e os dois trackers', async (_, digit, items) => {
+  ])('%s: uma linha, com título original, termo na coluna e os dois trackers', async (_, digit, items) => {
     for (const item of items) await save(item)
     const rows = await find(digit)
-    expect(rows).toEqual([expect.objectContaining({ title: 'Frieren [S] Sousou - 09', size: 10n })])
+    expect(rows).toEqual([expect.objectContaining({ title: '[S] Sousou - 09', searchTerm: 'Frieren', size: 10n })])
     expect(rows[0].magnet.match(/tr=\w/g)?.sort()).toEqual(['tr=a', 'tr=b'])
   })
 
   it('gravações simultâneas do mesmo torrent não falham nem duplicam', async () => {
     await Promise.all(Array.from({ length: 8 }, (_, i) => save(i % 2 ? scan('c') : search('c'))))
-    expect(await find('c')).toEqual([expect.objectContaining({ title: 'Frieren [S] Sousou - 09' })])
+    expect(await find('c')).toEqual([expect.objectContaining({ title: '[S] Sousou - 09', searchTerm: 'Frieren' })])
   })
 })
