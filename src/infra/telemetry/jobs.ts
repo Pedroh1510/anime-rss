@@ -46,7 +46,7 @@ function markInsideJob(span: BullSpan): BullSpan {
  * request's trace, a job enqueued by a job does not.
  */
 function createJobTelemetry(): BullMQOtel {
-  const telemetry = new BullMQOtel(SERVICE_NAME)
+  const telemetry = new BullMQOtel({ tracerName: SERVICE_NAME })
   const { tracer } = telemetry
   telemetry.tracer = {
     startSpan(name: string, options: any, ctx?: Context) {

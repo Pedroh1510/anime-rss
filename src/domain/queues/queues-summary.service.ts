@@ -2,7 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq'
 import { Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { JobType, Queue } from 'bullmq'
 
-const COUNT_TYPES: JobType[] = ['active', 'waiting', 'delayed', 'failed', 'completed', 'paused']
+const COUNT_TYPES: JobType[] = ['active', 'waiting', 'delayed', 'failed', 'completed']
 // BullMQ commands never reject while Redis is down, so the read is bounded
 // instead of hanging the Status screen.
 const SUMMARY_TIMEOUT_MS = 3000
@@ -43,6 +43,8 @@ export class QueuesSummaryService {
   }
 
   private async readCounts(queue: Queue): Promise<QueueSummary> {
-    return { name: queue.name, counts: await queue.getJobCounts(...COUNT_TYPES) }
+    const counts = await queue.getJobCounts(...COUNT_TYPES)
+    // bullmq 6 has no paused state (jobs of a paused queue count as waiting); the key stays for the Status screen.
+    return { name: queue.name, counts: { ...counts, paused: 0 } }
   }
 }
