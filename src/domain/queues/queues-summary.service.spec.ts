@@ -51,7 +51,7 @@ describe('QueuesSummaryService', () => {
     expect(summary[0].counts).toEqual(COUNTS)
   })
 
-  it('pede exatamente as 6 contagens do contrato', async () => {
+  it('pede ao BullMQ só os 5 estados que ele conhece', async () => {
     const { service, queues } = await buildService()
 
     await service.summarize()
@@ -62,10 +62,17 @@ describe('QueuesSummaryService', () => {
         'completed',
         'delayed',
         'failed',
-        'paused',
         'waiting',
       ])
     }
+  })
+
+  it('mantém paused no contrato com zero, estado que o BullMQ 6 não tem', async () => {
+    const { service } = await buildService()
+
+    const summary = await service.summarize()
+
+    for (const { counts } of summary) expect(counts.paused).toBe(0)
   })
 
   it('rejeita quando getJobCounts não responde em 3000ms', async () => {
