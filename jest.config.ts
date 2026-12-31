@@ -1,11 +1,11 @@
 import type { Config } from 'jest'
 
-// parse5 8 (via cheerio) e o entities que ele usa são só ESM. O jest roda em
-// CommonJS, então esses pacotes precisam ser transpilados nos testes.
+// parse5 8 (via cheerio), o entities que ele usa e o css-what 8 são só ESM. O jest
+// roda em CommonJS, então esses pacotes precisam ser transpilados nos testes.
 const esmOnlyTransform: Config['transform'] = {
-  '/node_modules/(parse5|entities)/.+\\.js$': ['ts-jest', { tsconfig: { allowJs: true, module: 'commonjs' } }],
+  '/node_modules/(parse5|entities|css-what)/.+\\.js$': ['ts-jest', { tsconfig: { allowJs: true, module: 'commonjs' } }],
 }
-const esmOnlyIgnorePatterns = ['/node_modules/(?!(parse5|entities)/)']
+const esmOnlyIgnorePatterns = ['/node_modules/(?!(parse5|entities|css-what)/)']
 
 const config: Config = {
   projects: [
