@@ -1,4 +1,4 @@
-// ESLint 9 flat config. Replaces .eslintrc.json, whose ESLint 8 setup had no TypeScript parser
+// ESLint flat config. Replaces .eslintrc.json, whose ESLint 8 setup had no TypeScript parser
 // and so linted only the .js mocks (found verifying anime-rss#89).
 import importHelpers from 'eslint-plugin-import-helpers'
 import prettierRecommended from 'eslint-plugin-prettier/recommended'
@@ -6,10 +6,9 @@ import globals from 'globals'
 import neostandard from 'neostandard'
 
 export default [
-  // Style rules off: prettier owns formatting, as eslint-config-prettier did before.
-  ...neostandard({
-    ts: true,
-    noStyle: true,
+  // Global ignores, in their own entry: neostandard 0.14 applies its `ignores` option only to its own
+  // layers, so the prettier and import-helpers layers below would lint these files.
+  {
     ignores: [
       'node_modules',
       'frontend',
@@ -21,6 +20,11 @@ export default [
       'src/infra/swagger',
       'tests/**/*.integration.spec.js',
     ],
+  },
+  // Style rules off: prettier owns formatting, as eslint-config-prettier did before.
+  ...neostandard({
+    ts: true,
+    noStyle: true,
   }),
   prettierRecommended,
   {
