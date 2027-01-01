@@ -191,11 +191,11 @@ describe('TorznabService', () => {
       pubDate: new Date('2024-01-01'),
       size: null,
     })
-    const searchItem = async (title: string, languageMarker: string | null) => {
+    const searchItem = async (title: string, languageMarker: string | null, q?: string) => {
       const repository = makeRepository()
       repository.search.mockResolvedValue([itemWith(title, languageMarker)])
       const { service } = await buildModule({ repository })
-      return service.handle({ t: 'search', q: 'foo' })
+      return service.handle({ t: 'search', q })
     }
     const tagsIn = (xml: string) => [...xml.matchAll(/<torznab:attr name="tag" value="([^"]*)"/g)].map(([, tag]) => tag)
 
@@ -210,10 +210,18 @@ describe('TorznabService', () => {
       expect(tagsIn(xml)).toEqual(tags)
     })
 
-    it('converte "2nd Season - 05" como o /rss', async () => {
+    it('sem termo, converte "2nd Season - 05" como o /rss', async () => {
       const xml = await searchItem('[X] Foo 2nd Season - 05 (1080p)', 'Legenda EN')
       expect(xml).toContain('<title>[X] Foo  - 2x05 (1080p) [Legenda EN]</title>')
     })
+
+    it.each([['Hanma Baki Son of Ogre'], ['Hanma Baki Son of Ogre S02']])(
+      'na busca por "%s", entrega o Título ajustado com o Marcador',
+      async (q) => {
+        const xml = await searchItem('[Erai-raws] Hanma Baki - Son of Ogre 2 - 01 ~ 27 [1080p]', 'Legenda PT-BR', q)
+        expect(xml).toContain('<title>[Erai-raws] Hanma Baki - Son of Ogre S02E01-E27 [1080p] [Legenda PT-BR]</title>')
+      }
+    )
 
     it.each([
       [{ t: 'search', q: 'One Piece S01 - 05' }, 'One Piece'],
