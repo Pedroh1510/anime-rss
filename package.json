@@ -8,6 +8,7 @@
     "npm": ">=11.0.0"
   },
   "scripts": {
+    "sast": "bash scripts/sast.sh",
     "services:up": "docker compose -f src/infra/docker/compose.yml up -d",
     "services:down": "docker compose -f src/infra/docker/compose.yml down",
     "rebuild:approved": "npm rebuild @nestjs/core @prisma/client @prisma/engines prisma protobufjs unrs-resolver msgpackr-extract --foreground-scripts --ignore-scripts=false",

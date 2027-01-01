@@ -1,0 +1,110 @@
+{
+  "rulesHash": "cdd3dc27ae34c050a2082eb5021eac85fb8f974ba5385f667114c9c2f5c736a5",
+  "findings": [
+    {
+      "rule": "own-query-in-loop",
+      "path": "src/domain/adm/adm.repository.ts",
+      "fingerprint": "92707f86584d4f5e9dacee7a-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "src/domain/adm/adm.service.ts",
+      "fingerprint": "6ac6294749f1a3013cd2a59e-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/domain/extractor/erai.service.spec.ts",
+      "fingerprint": "93d2134c55750132775ebeb6-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "src/domain/extractor/extractor.service.ts",
+      "fingerprint": "4323893f2a0958cf8df63f7b-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "src/domain/extractor/extractor.service.ts",
+      "fingerprint": "c2354ced0c3ea4adf06164c2-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/domain/extractor/nyaa.service.spec.ts",
+      "fingerprint": "b6467699b7b11809554c085e-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/domain/extractor/nyaa.service.spec.ts",
+      "fingerprint": "e56f9e5894256057b03c4f56-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/domain/extractor/nyaa.service.spec.ts",
+      "fingerprint": "708cf61d9f589c4174911470-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/domain/extractor/nyaa.service.spec.ts",
+      "fingerprint": "a70df132942ef25267a46970-0"
+    },
+    {
+      "rule": "own-http-without-timeout",
+      "path": "src/domain/extractor/nyaa.service.ts",
+      "fingerprint": "43327b206d25fc0d0b672867-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "src/domain/extractor/nyaa.service.ts",
+      "fingerprint": "7693b2a58b103a2d32026583-0"
+    },
+    {
+      "rule": "own-http-without-timeout",
+      "path": "src/domain/extractor/nyaa.service.ts",
+      "fingerprint": "37bc2f1dfec7b9e16797bfae-0"
+    },
+    {
+      "rule": "own-http-without-timeout",
+      "path": "src/domain/shared/download-img.service.ts",
+      "fingerprint": "0e3ba76da02ce493f930bc36-0"
+    },
+    {
+      "rule": "own-http-without-timeout",
+      "path": "src/domain/shared/download-img.service.ts",
+      "fingerprint": "5a4fb2ae00e470bde64f7244-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/domain/torznab/torznab.service.spec.ts",
+      "fingerprint": "dd189bc732879e9931af9a57-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "src/jobs/queue-scheduler.service.ts",
+      "fingerprint": "4a30ebea3810f0009c81a8e6-0"
+    },
+    {
+      "rule": "nestjs-header-cors-any",
+      "path": "src/main.ts",
+      "fingerprint": "d14fcd70d00c1d6c660f1166-0"
+    },
+    {
+      "rule": "own-query-in-loop",
+      "path": "src/scripts/remark-ov/run.ts",
+      "fingerprint": "2e4093f19cee9ba7d71e52a4-0"
+    },
+    {
+      "rule": "own-query-in-loop",
+      "path": "src/scripts/split-search-term/run.ts",
+      "fingerprint": "8857f468eb602339df1c989e-0"
+    },
+    {
+      "rule": "detect-non-literal-regexp",
+      "path": "src/utils/language-marker.ts",
+      "fingerprint": "c3b6a776adbf7741403aa74b-0"
+    },
+    {
+      "rule": "html-in-template-string",
+      "path": "src/utils/term-filter.spec.ts",
+      "fingerprint": "655ad33439c8bf5bbd1c1fb2-0"
+    }
+  ]
+}
