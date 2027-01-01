@@ -1,4 +1,4 @@
-FROM node:20-bookworm-slim
+FROM node:26-bookworm-slim
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt update \
