@@ -58,8 +58,11 @@ This starts PostgreSQL (port 5432), Redis (port 6379), and qBittorrent WebUI (po
 ### 4. Apply database schema
 
 ```bash
-npm run migration:push
+npm run migration:dev
 ```
+
+A dev database created with the old `prisma db push` has no migration history: recreate it with
+`npx dotenv -e .env.development -- npx prisma migrate reset`, which **erases its data**.
 
 ### 5. Start the development server
 
@@ -90,6 +93,7 @@ Copy `.env.example` to your environment file and fill in the values:
 | `ERAI_USER_AGENT`          | User-Agent sent to the Erai feed                                               | No       |
 | `ERAI_RATE_MS`             | Minimum gap between two Erai requests (default `60000`); process env only, `.env` files are ignored | No       |
 | `ERAI_TERM_COOLDOWN_S`     | Seconds before the same term is searched on Erai again (default `86400`)       | No       |
+| `DB_BACKUP_DIR`            | Folder of the backups made before migrations (default `/app/db-backups`)       | No       |
 | `PGADMIN_DEFAULT_EMAIL`    | PgAdmin login email (optional, for DB UI)                                      | No       |
 | `PGADMIN_DEFAULT_PASSWORD` | PgAdmin login password                                                         | No       |
 | `TZ`                       | Timezone (default: `America/Sao_Paulo`)                                        | No       |
@@ -197,6 +201,54 @@ Build locally:
 ```bash
 docker build -t anime-rss .
 ```
+
+### Migrations when the container starts
+
+The image runs `dist/scripts/migrate-on-start/main.js` before the app:
+
+1. Compares `prisma/migrations/` with the `_prisma_migrations` table, only reading. Nothing pending: the app starts, no backup.
+2. With pending migrations, `pg_dump` saves the app tables to `DB_BACKUP_DIR`, and the 10 newest backups are kept. The
+   external tables (below) are left out. Only a file ending in `.dump` is a complete backup.
+3. `prisma migrate deploy` applies them, and the app starts.
+
+If a step fails, the container exits with an error, and the log has the reason and the backup path, if there is one. On
+Coolify, the old container stays up.
+
+- **The backup folder must be a mounted volume** that uid 1000 can write to. It is never created: a backup inside the
+  container would be lost with it.
+- **The old app is still running while migrations are applied**, and stays if the new one fails afterwards. Every migration
+  has to work with the previous version: to drop or rename a column, first ship the code that does not use it.
+- **Automatic migrations are for structure only.** A data migration that needs review is a separate script in
+  `src/scripts/`, run by hand after an explicit yes.
+- **`prisma db push` is not used in production**: it leaves no history.
+- **External tables:** production also has tables with data that the app does not use: the `Torrent_backup_*` copies made by
+  data migrations and the leftovers of an old manga feature (`Mangas`, `MangasCatalog`, `Chapters`, `SiteManga`,
+  `SiteMangaSelector`). They are listed in `src/infra/database/external-tables.ts`, so that `migrate dev` does not write a
+  `DROP TABLE` for them. Nothing may drop or change them.
+
+**History missing** (`the database has tables but no migration history`): the schema came from `db push` or from SQL run by
+hand. Check that the database matches `schema.prisma`, then mark each migration it already has, from this image:
+
+```bash
+npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma   # only external tables may differ
+npx prisma migrate resolve --applied <name>                                                     # once per migration
+npx prisma migrate status
+```
+
+**Failed migration** (`has a migration that failed or was interrupted`): check what it left in the database and undo it, then
+run `npx prisma migrate resolve --rolled-back <name>`. The next start tries it again. A container stopped in the middle of a
+migration ends up here too.
+
+**Restoring a backup:** stop the app and use the `pg_restore` of this image (the one from Postgres 16 cannot read the file).
+It drops and recreates the app tables:
+
+```bash
+# PGHOST, PGUSER, PGPASSWORD and PGDATABASE pointing to the database
+pg_restore --clean --if-exists --no-owner --schema=public -d "$PGDATABASE" /app/db-backups/anime-rss-<date>.dump
+```
+
+Against Postgres 16 it reports `unrecognized configuration parameter "transaction_timeout"` and exits with 1. That error is
+expected and does not affect the data; any other is not.
 
 ---
 

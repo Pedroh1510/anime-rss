@@ -107,7 +107,12 @@ describe('logging surface', () => {
       .split('\n')
       .filter((line) => line.startsWith('CMD '))
       .at(-1) as string
-    expect(JSON.parse(cmd.slice('CMD '.length))).toEqual(START)
+    // `&&` keeps the app down when the migration fails; `exec` makes it PID 1, the process Docker signals.
+    expect(JSON.parse(cmd.slice('CMD '.length))).toEqual([
+      'sh',
+      '-c',
+      `node dist/scripts/migrate-on-start/main.js && exec ${START.join(' ')}`,
+    ])
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     expect(pkg.scripts['start:prod']).toBe(START.join(' '))
   })
