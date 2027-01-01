@@ -24,6 +24,10 @@ _Avoid_: pesquisa, query
 O nome da série que trouxe um Lançamento numa Busca por termo, guardado junto quando o título do Lançamento não traz esse nome; serve para achar o Lançamento de novo, sem mudar o título.
 _Avoid_: prefixo, alias, tag
 
+**Título ajustado**:
+Título que o Torznab entrega ao Sonarr com a temporada escrita como `SNN`, quando o Lançamento só a traz como número ou ordinal depois do nome da série; o título original do Lançamento não muda.
+_Avoid_: título corrigido, título normalizado
+
 **Cooldown de termo**:
 Período em que um mesmo termo não é buscado de novo na mesma Fonte.
 _Avoid_: cache de busca
