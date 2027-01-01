@@ -9,6 +9,7 @@
   },
   "scripts": {
     "sast": "bash scripts/sast.sh",
+    "audit:ci": "audit-ci --config audit-ci.jsonc",
     "services:up": "docker compose -f src/infra/docker/compose.yml up -d",
     "services:down": "docker compose -f src/infra/docker/compose.yml down",
     "rebuild:approved": "npm rebuild @nestjs/core @prisma/client @prisma/engines prisma protobufjs unrs-resolver msgpackr-extract --foreground-scripts --ignore-scripts=false",
@@ -112,7 +113,9 @@
     "eslint-plugin-import-helpers": "^2.0.2",
     "eslint-plugin-prettier": "^5.5.6",
     "globals": "^17.13.0",
+    "husky": "^9.1.7",
     "jest": "^30.3.0",
+    "lint-staged": "^17.7.1",
     "neostandard": "^0.14.2",
     "nodemon": "^3.1.14",
     "prettier": "^3.8.1",
@@ -120,5 +123,8 @@
     "ts-jest": "^29.4.9",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.2"
+  },
+  "lint-staged": {
+    "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}": "eslint --fix --max-warnings 0 --no-warn-ignored"
   }
 }
