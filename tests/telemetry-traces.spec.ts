@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 // The app runs for real (built dist, node --import, Postgres and Redis from
 // .env.development) and exports to a capture server here: no collector, no
 // sampling, so the joins below are deterministic (app-observability C25, C28).
-// Needs the dev Postgres/Redis up and the schema pushed (npm run migration:push).
+// Needs the dev Postgres/Redis up and the migrations applied (npm run migration:dev).
 const ROUTE = '/rss'
 const SPAN_KIND = { server: 2, client: 3, consumer: 5 }
 const WAIT_MS = 60_000
