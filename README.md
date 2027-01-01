@@ -2,7 +2,7 @@
 
 > NestJS server that automates anime torrent management via RSS feed scraping and qBittorrent integration.
 
-![Node.js](https://img.shields.io/badge/node-%3E%3D24-brightgreen)
+![Node.js](https://img.shields.io/badge/node-%3E%3D26-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-blue)
 
@@ -22,7 +22,7 @@
 
 ## Prerequisites
 
-- [Node.js 24+](https://nodejs.org/)
+- [Node.js 26+](https://nodejs.org/)
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
 
 > The included Docker Compose spins up **PostgreSQL 16**, **Redis 7**, and **qBittorrent** automatically — no manual installation required.
