@@ -6,6 +6,7 @@ import { LoggerModule } from 'nestjs-pino'
 import { AdmModule } from './domain/adm/adm.module'
 import { ExtractorModule } from './domain/extractor/extractor.module'
 import { HealthModule } from './domain/health/health.module'
+import { NyaaNameModule } from './domain/nyaa-name/nyaa-name.module'
 import { QueuesModule } from './domain/queues/queues.module'
 import { RssModule } from './domain/rss/rss.module'
 import { SharedModule } from './domain/shared/shared.module'
@@ -36,6 +37,7 @@ import { JobsModule } from './jobs/jobs.module'
     ExtractorModule,
     RssModule,
     AdmModule,
+    NyaaNameModule,
     TorznabModule,
     JobsModule,
     QueuesModule,

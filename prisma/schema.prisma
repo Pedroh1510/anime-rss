@@ -38,3 +38,14 @@ model VerifyTags {
   id  Int    @id @default(autoincrement())
   tag String @unique
 }
+
+/// Nome no Nyaa: another name of a Sonarr series in the releases.
+model NyaaName {
+  id          Int    @id @default(autoincrement())
+  name        String
+  /// The name as it is compared (see nameKey in src/utils/nyaa-name.ts); one name belongs to one series.
+  nameKey     String @unique
+  tvdbId      Int
+  /// Name of the series in Sonarr, which replaces the Nome no Nyaa in the Torznab titles.
+  seriesTitle String
+}

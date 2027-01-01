@@ -61,5 +61,12 @@ describe('TorznabRepository', () => {
         where: matchesTerm('naruto'),
       })
     })
+
+    it('soma os lançamentos achados pelo Nome no Nyaa', async () => {
+      await repository.count({ term: 'naruto', releaseIds: [3, 4] })
+      expect(prisma.torrent.count).toHaveBeenCalledWith({
+        where: { OR: [matchesTerm('naruto'), { id: { in: [3, 4] } }] },
+      })
+    })
   })
 })
