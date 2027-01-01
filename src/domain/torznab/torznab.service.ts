@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import XMLBuilder from 'fast-xml-builder'
 
 import { DateFormatter } from '../../utils/date-formatter'
-import { seriesTerm, withSeasonEpisode } from '../../utils/feed-title'
+import { adjustedTitle, seriesTerm } from '../../utils/feed-title'
 import { LanguageMarker, parseLanguageMarker, titleWithMarker } from '../../utils/language-marker'
 import { infohashOf } from '../../utils/release-identity'
 import { ScanJobService } from '../extractor/scan-job.service'
@@ -17,6 +17,20 @@ const INDEXER_FLAG: Record<LanguageMarker, string> = {
   'Legenda PT-BR': 'internal',
   'Dublado PT-BR': 'internal',
   'Legenda EN': 'scene',
+}
+
+interface ResultsPage {
+  items: TorrentRecord[]
+  total: number
+  offset: number
+  term?: string
+}
+
+interface FeedItem {
+  item: TorrentRecord
+  host: string
+  port: number
+  term?: string
 }
 
 @Injectable()
@@ -71,7 +85,7 @@ export class TorznabService {
       this.repository.count({ term }),
     ])
 
-    return { xml: this.buildResultsXml({ items, total, offset: skip }), items: items.length, total }
+    return { xml: this.buildResultsXml({ items, total, offset: skip, term }), items: items.length, total }
   }
 
   private async enqueueScan(term: string): Promise<void> {
@@ -117,7 +131,7 @@ export class TorznabService {
     })
   }
 
-  private buildResultsXml({ items, total, offset }: { items: TorrentRecord[]; total: number; offset: number }): string {
+  private buildResultsXml({ items, total, offset, term }: ResultsPage): string {
     const host = this.config.get('host', 'localhost')
     const port = this.config.get('port', 3033)
     // Without this, isPermaLink="true" comes out with no value, which is not valid XML.
@@ -134,13 +148,13 @@ export class TorznabService {
           link: `http://${host}:${port}/`,
           language: 'en',
           'torznab:response': { '@_offset': offset, '@_total': total },
-          item: items.map((item) => this.buildItem({ item, host, port })),
+          item: items.map((item) => this.buildItem({ item, host, port, term })),
         },
       },
     })
   }
 
-  private buildItem({ item, host, port }: { item: TorrentRecord; host: string; port: number }): object {
+  private buildItem({ item, host, port, term }: FeedItem): object {
     const dateFormatted = DateFormatter.format(item.pubDate, 'ddd, DD MMM YYYY HH:mm:ss -0000')
     const page = `http://${host}:${port}/${item.id}`
 
@@ -150,7 +164,7 @@ export class TorznabService {
     const marker = parseLanguageMarker(item.languageMarker)
 
     return {
-      title: titleWithMarker({ ...item, title: withSeasonEpisode(item.title) }),
+      title: titleWithMarker({ ...item, title: adjustedTitle(item.title, term) }),
       guid: { '@_isPermaLink': 'true', '#text': page },
       link: item.magnet,
       pubDate: dateFormatted,
