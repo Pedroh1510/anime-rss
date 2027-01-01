@@ -69,8 +69,9 @@ npm run lint               # ESLint with auto-fix
 - The previous app version is still running while migrations are applied, so a migration must work with it.
 - Automatic migrations are for structure only. A data migration that needs review is a separate script in `src/scripts/`,
   run by hand after the user says yes.
-- Tables left by data migrations (`Torrent_backup_*`) are listed in `src/infra/database/data-backup-tables.ts`, so Prisma
-  does not write a `DROP TABLE` for them and the backup skips them. Add new ones there.
+- Production has tables with data that the app does not use (`Torrent_backup_*` copies and the old manga tables). They are
+  listed in `src/infra/database/external-tables.ts`, so Prisma does not write a `DROP TABLE` for them and the backup skips
+  them. Never drop or change them; add new copies made by data migrations there.
 
 ### Infrastructure Dependencies
 

@@ -47,13 +47,15 @@ describe('backUpDatabase', () => {
     expect(await readdir(dir)).toEqual([DUMP])
   })
 
-  it('leaves out the copies made by data migrations', async () => {
-    const path = await backUp(await fakePgDump('echo "$*" > "$out"'))
+  it('leaves out the tables that are not of the app, with their id sequences', async () => {
+    const path = await backUp(await fakePgDump('printf "%s\\n" "$@" > "$out"'))
 
-    const args = await readFile(path, 'utf8')
+    const args = (await readFile(path, 'utf8')).split('\n')
     expect(args).toContain('--schema="public"')
-    for (const suffix of ['20261230', 'entidades_20261230', 'prefixo_20261231']) {
-      expect(args).toContain(`--exclude-table="public"."Torrent_backup_${suffix}"`)
+    const copies = ['20261230', 'entidades_20261230', 'prefixo_20261231'].map((suffix) => `Torrent_backup_${suffix}`)
+    for (const name of [...copies, 'Mangas', 'MangasCatalog', 'Chapters', 'SiteManga', 'SiteMangaSelector']) {
+      expect(args).toContain(`--exclude-table="public"."${name}"`)
+      expect(args).toContain(`--exclude-table="public"."${name}_id_seq"`)
     }
   })
 

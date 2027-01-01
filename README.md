@@ -208,7 +208,7 @@ The image runs `dist/scripts/migrate-on-start/main.js` before the app:
 
 1. Compares `prisma/migrations/` with the `_prisma_migrations` table, only reading. Nothing pending: the app starts, no backup.
 2. With pending migrations, `pg_dump` saves the app tables to `DB_BACKUP_DIR`, and the 10 newest backups are kept. The
-   `Torrent_backup_*` copies are left out. Only a file ending in `.dump` is a complete backup.
+   external tables (below) are left out. Only a file ending in `.dump` is a complete backup.
 3. `prisma migrate deploy` applies them, and the app starts.
 
 If a step fails, the container exits with an error, and the log has the reason and the backup path, if there is one. On
@@ -221,12 +221,16 @@ Coolify, the old container stays up.
 - **Automatic migrations are for structure only.** A data migration that needs review is a separate script in
   `src/scripts/`, run by hand after an explicit yes.
 - **`prisma db push` is not used in production**: it leaves no history.
+- **External tables:** production also has tables with data that the app does not use: the `Torrent_backup_*` copies made by
+  data migrations and the leftovers of an old manga feature (`Mangas`, `MangasCatalog`, `Chapters`, `SiteManga`,
+  `SiteMangaSelector`). They are listed in `src/infra/database/external-tables.ts`, so that `migrate dev` does not write a
+  `DROP TABLE` for them. Nothing may drop or change them.
 
 **History missing** (`the database has tables but no migration history`): the schema came from `db push` or from SQL run by
 hand. Check that the database matches `schema.prisma`, then mark each migration it already has, from this image:
 
 ```bash
-npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma   # only Torrent_backup_* may differ
+npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma   # only external tables may differ
 npx prisma migrate resolve --applied <name>                                                     # once per migration
 npx prisma migrate status
 ```

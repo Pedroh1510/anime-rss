@@ -3,14 +3,13 @@ import { access, constants, readdir, rename, rm, stat, writeFile } from 'node:fs
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import { DATA_BACKUP_TABLES } from '../../infra/database/data-backup-tables'
+import { EXTERNAL_TABLES } from '../../infra/database/external-tables'
 
 const run = promisify(execFile)
 
 const BACKUPS_TO_KEEP = 10
 const DUMP_NAME = /^anime-rss-[\dTZ-]+\.dump$/
 const PARTIAL_NAME = /^anime-rss-[\dTZ-]+\.dump\.partial$/
-// The dump holds the cookies of the manga sites.
 const PRIVATE_FILE = 0o600
 
 export interface BackupOptions {
@@ -37,9 +36,12 @@ async function assertUsableDir(dir: string): Promise<void> {
 async function dumpTo(path: string, { environment, schema, command = 'pg_dump' }: BackupOptions): Promise<void> {
   // Created first, so pg_dump writes into a file that is already private.
   await writeFile(path, '', { mode: PRIVATE_FILE })
-  // Leaves out the known copies instead of listing the tables of schema.prisma: a pending migration may drop a table
-  // this version no longer declares, and that is the one the backup must have.
-  const exclusions = DATA_BACKUP_TABLES.map((name) => `--exclude-table="${schema}"."${name}"`)
+  // Leaves out the known external tables instead of listing the ones of schema.prisma: a pending migration may drop a
+  // table this version no longer declares, and that is the one the backup must have.
+  // pg_dump keeps the sequence of an excluded table, and restoring it would change that table's next id.
+  const exclusions = EXTERNAL_TABLES.flatMap((name) => [name, `${name}_id_seq`]).map(
+    (name) => `--exclude-table="${schema}"."${name}"`
+  )
   const args = ['--format=custom', '--no-password', `--schema="${schema}"`, ...exclusions, `--file=${path}`]
   await run(command, args, { env: { PATH: process.env.PATH, ...environment } })
   const { size } = await stat(path)
