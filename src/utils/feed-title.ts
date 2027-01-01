@@ -20,7 +20,11 @@ export function withSeasonEpisode(title: string): string {
 }
 
 const SEASON_ALREADY_WRITTEN = /\bS\d{2}(?!\d)|\b\d{1,2}x\d{2,3}\b/i
-const RELEASE_GROUP = '(?:\\[[^\\]]*\\][\\s_-]*)*'
+const RELEASE_GROUPS = /^(?:\[[^\]]*\][\s_-]*)*/
+const WORDS = /[\p{L}\p{N}]+/gu
+const BETWEEN_WORDS = /^[^\p{L}\p{N}[\]]*/u
+// Punctuation that closes the name, as in "Foo!" or "Foo (2023)".
+const NAME_TAIL = '(?<tail>(?:[!?]+|\\))?)'
 const SEPARATOR = '[\\s._:-]+'
 // A dash between the name and a bare number means an episode, so only other punctuation ("Foo! 2") may come before it.
 const BARE_SEPARATOR = '[^\\p{L}\\p{N}\\[\\]()–-]*[\\s._]'
@@ -41,11 +45,24 @@ const SEASON_FORMS = [
   `${YEAR}${SEPARATOR}${SEASON}${OTHER_SEASONS}(?:${EPISODES})?`,
   // Unpadded and below 10, and only with episodes or a batch tag after it; otherwise it may be an episode or a volume.
   `${BARE_SEPARATOR}(?<season>[2-9])(?:${EPISODES}|${BATCH_TAGS})`,
-]
+].map((form) => new RegExp(`^${NAME_TAIL}${form}`, 'iu'))
 
-/** Matches the name whatever the punctuation, as in "Hanma Baki - Son of Ogre" for the term "Hanma Baki Son of Ogre". */
-function namePattern(term: string): string | undefined {
-  return term.match(/[\p{L}\p{N}]+/gu)?.join('[^\\p{L}\\p{N}\\[\\]]*')
+/**
+ * Splits the title after the series name, whatever the punctuation; undefined when it does not start with the term.
+ * Compares word by word, so that the term, which comes from the request, never becomes a pattern.
+ * @example splitAfterName('[X] Foo - Bar 2', 'foo bar') // { head: '[X] Foo - Bar', rest: ' 2' }
+ */
+function splitAfterName(title: string, term: string): { head: string; rest: string } | undefined {
+  const words = term.match(WORDS)
+  if (!words) return undefined
+
+  let rest = title.replace(RELEASE_GROUPS, '')
+  for (const [index, word] of words.entries()) {
+    if (index > 0) rest = rest.replace(BETWEEN_WORDS, '')
+    if (rest.slice(0, word.length).toLowerCase() !== word.toLowerCase()) return undefined
+    rest = rest.slice(word.length)
+  }
+  return { head: title.slice(0, title.length - rest.length), rest }
 }
 
 /** "E05", "E01-E27" or nothing. Without the E, Sonarr reads "S02 - 05" as part of the series name. */
@@ -60,16 +77,16 @@ function episodeTag({ episode, first, last }: Record<string, string | undefined>
  * @example adjustedTitle('[X] Foo 2 - 01 ~ 12', 'Foo') // '[X] Foo S02E01-E12'
  */
 export function adjustedTitle(title: string, term: string | undefined): string {
-  const name = term && namePattern(term)
-  if (!name || SEASON_ALREADY_WRITTEN.test(title)) return withSeasonEpisode(title)
+  const split = term && !SEASON_ALREADY_WRITTEN.test(title) ? splitAfterName(title, term) : undefined
+  if (!split) return withSeasonEpisode(title)
 
   for (const form of SEASON_FORMS) {
-    const match = new RegExp(`^(?<name>${RELEASE_GROUP}${name}(?:[!?]+|\\))?)${form}`, 'iu').exec(title)
+    const match = form.exec(split.rest)
     if (!match?.groups) continue
-    const { name: head, season, ordinal, part, year } = match.groups
+    const { tail, season, ordinal, part, year } = match.groups
     const seasonTag = `S${(season ?? ordinal).padStart(2, '0')}${episodeTag(match.groups)}`
-    const rest = title.slice(match[0].length)
-    return [head, ` ${seasonTag}`, part ? ` ${part}` : '', year ?? '', rest].join('')
+    const rest = split.rest.slice(match[0].length)
+    return [split.head, tail, ` ${seasonTag}`, part ? ` ${part}` : '', year ?? '', rest].join('')
   }
   return withSeasonEpisode(title)
 }
