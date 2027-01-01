@@ -148,6 +148,32 @@ describe('TorznabService', () => {
       expect(result).toContain('<enclosure url="magnet:?xt=1"')
     })
 
+    const searchWithMagnet = async (magnet: string) => {
+      const repository = makeRepository()
+      const item = { id: 1, title: 'Naruto - 01', magnet, pubDate: new Date('2024-01-01'), size: null }
+      repository.search.mockResolvedValue([item])
+      const { service } = await buildModule({ repository })
+      return service.handle({ t: 'search', q: 'naruto' })
+    }
+    const HEX = 'c12fe1c06bba254a9dc9f519b335aa7c1367a88a'
+
+    it.each([
+      ['hex maiúsculo', HEX.toUpperCase()],
+      ['base32', 'YEX6DQDLXISUVHOJ6UM3GNNKPQJWPKEK'],
+    ])('informa o infohash em hex minúsculo a partir de btih em %s', async (_, btih) => {
+      const xml = await searchWithMagnet(`magnet:?xt=urn:btih:${btih}&dn=a`)
+      expect(xml).toContain(`<torznab:attr name="infohash" value="${HEX}"`)
+    })
+
+    it.each([
+      ['ausente', 'magnet:?dn=a'],
+      ['inválido', 'magnet:?xt=urn:btih:abc'],
+    ])('btih %s: o item sai sem o atributo infohash', async (_, magnet) => {
+      const xml = await searchWithMagnet(magnet)
+      expect(xml).toContain('<title>Naruto - 01</title>')
+      expect(xml).not.toContain('name="infohash"')
+    })
+
     it('retorna xml sem items quando repositório retorna vazio', async () => {
       const { service } = await buildModule()
       const result = await service.handle({ t: 'search', q: 'inexistente' })
@@ -171,17 +197,17 @@ describe('TorznabService', () => {
       const { service } = await buildModule({ repository })
       return service.handle({ t: 'search', q: 'foo' })
     }
-    const INTERNAL_FLAG = '<torznab:attr name="tag" value="internal"'
+    const tagsIn = (xml: string) => [...xml.matchAll(/<torznab:attr name="tag" value="([^"]*)"/g)].map(([, tag]) => tag)
 
     it.each([
-      ['Legenda PT-BR', '<title>Foo - 12 [Legenda PT-BR]</title>', true],
-      ['Dublado PT-BR', '<title>Foo - 12 [Dublado PT-BR]</title>', true],
-      ['Legenda EN', '<title>Foo - 12 [Legenda EN]</title>', false],
-      [null, '<title>Foo - 12</title>', false],
-    ])('marcador %s: título e flag internal só com português', async (marker, title, hasFlag) => {
+      ['Legenda PT-BR', '<title>Foo - 12 [Legenda PT-BR]</title>', ['internal']],
+      ['Dublado PT-BR', '<title>Foo - 12 [Dublado PT-BR]</title>', ['internal']],
+      ['Legenda EN', '<title>Foo - 12 [Legenda EN]</title>', ['scene']],
+      [null, '<title>Foo - 12</title>', []],
+    ])('marcador %s: título e tags do item', async (marker, title, tags) => {
       const xml = await searchItem('Foo - 12', marker)
       expect(xml).toContain(title)
-      expect(xml.includes(INTERNAL_FLAG)).toBe(hasFlag)
+      expect(tagsIn(xml)).toEqual(tags)
     })
 
     it('converte "2nd Season - 05" como o /rss', async () => {

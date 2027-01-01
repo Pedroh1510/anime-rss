@@ -4,11 +4,20 @@ import XMLBuilder from 'fast-xml-builder'
 
 import { DateFormatter } from '../../utils/date-formatter'
 import { seriesTerm, withSeasonEpisode } from '../../utils/feed-title'
-import { isPortugueseMarker, titleWithMarker } from '../../utils/language-marker'
+import { LanguageMarker, parseLanguageMarker, titleWithMarker } from '../../utils/language-marker'
+import { infohashOf } from '../../utils/release-identity'
 import { ScanJobService } from '../extractor/scan-job.service'
 import { CATEGORY_ANIME, CATEGORY_TV, DEFAULT_LIMIT, FAKE_PEERS, FAKE_SEEDERS, MAX_LIMIT } from './torznab.constants'
 import { TorznabRepository } from './torznab.repository'
 import { TorznabAnswer, TorznabQuery, TorrentRecord } from './torznab.types'
+
+// Sonarr saves the torrent's original name with the imported file, without the marker of the title; only the indexer
+// flag stays. Without it, an English file looks worse than any Legenda EN release and is downloaded in a loop.
+const INDEXER_FLAG: Record<LanguageMarker, string> = {
+  'Legenda PT-BR': 'internal',
+  'Dublado PT-BR': 'internal',
+  'Legenda EN': 'scene',
+}
 
 @Injectable()
 export class TorznabService {
@@ -137,6 +146,8 @@ export class TorznabService {
 
     // Omitted when unknown: Sonarr then skips its size check.
     const hasSize = Boolean(item.size)
+    const infohash = infohashOf(item.magnet)
+    const marker = parseLanguageMarker(item.languageMarker)
 
     return {
       title: titleWithMarker({ ...item, title: withSeasonEpisode(item.title) }),
@@ -153,11 +164,12 @@ export class TorznabService {
       'torznab:attr': [
         { '@_name': 'category', '@_value': String(CATEGORY_ANIME) },
         ...(hasSize ? [{ '@_name': 'size', '@_value': String(item.size) }] : []),
-        // Sonarr reads it as the Internal flag and, unlike the title, keeps it with the imported file.
-        ...(isPortugueseMarker(item.languageMarker) ? [{ '@_name': 'tag', '@_value': 'internal' }] : []),
+        ...(marker ? [{ '@_name': 'tag', '@_value': INDEXER_FLAG[marker] }] : []),
         { '@_name': 'seeders', '@_value': String(FAKE_SEEDERS) },
         { '@_name': 'peers', '@_value': String(FAKE_SEEDERS + FAKE_PEERS) },
         { '@_name': 'magneturl', '@_value': item.magnet },
+        // Sonarr compares blocklisted torrents by it; without it, only by title within the same indexer.
+        ...(infohash ? [{ '@_name': 'infohash', '@_value': infohash }] : []),
       ],
     }
   }
