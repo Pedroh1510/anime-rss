@@ -97,6 +97,21 @@
       "fingerprint": "8857f468eb602339df1c989e-0"
     },
     {
+      "rule": "html-in-template-string",
+      "path": "src/utils/feed-title.ts",
+      "fingerprint": "f4b588a4be657fbfa07d1bf5-0"
+    },
+    {
+      "rule": "detect-non-literal-regexp",
+      "path": "src/utils/feed-title.ts",
+      "fingerprint": "e0fa9f6e943d6768bf67cb70-0"
+    },
+    {
+      "rule": "own-regexp-in-loop",
+      "path": "src/utils/feed-title.ts",
+      "fingerprint": "e1c41ea4d099bdbca86db31e-0"
+    },
+    {
       "rule": "detect-non-literal-regexp",
       "path": "src/utils/language-marker.ts",
       "fingerprint": "c3b6a776adbf7741403aa74b-0"
