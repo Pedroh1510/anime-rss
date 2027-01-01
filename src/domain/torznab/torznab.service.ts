@@ -5,6 +5,7 @@ import XMLBuilder from 'fast-xml-builder'
 import { DateFormatter } from '../../utils/date-formatter'
 import { seriesTerm, withSeasonEpisode } from '../../utils/feed-title'
 import { isPortugueseMarker, titleWithMarker } from '../../utils/language-marker'
+import { infohashOf } from '../../utils/release-identity'
 import { ScanJobService } from '../extractor/scan-job.service'
 import { CATEGORY_ANIME, CATEGORY_TV, DEFAULT_LIMIT, FAKE_PEERS, FAKE_SEEDERS, MAX_LIMIT } from './torznab.constants'
 import { TorznabRepository } from './torznab.repository'
@@ -137,6 +138,7 @@ export class TorznabService {
 
     // Omitted when unknown: Sonarr then skips its size check.
     const hasSize = Boolean(item.size)
+    const infohash = infohashOf(item.magnet)
 
     return {
       title: titleWithMarker({ ...item, title: withSeasonEpisode(item.title) }),
@@ -158,6 +160,8 @@ export class TorznabService {
         { '@_name': 'seeders', '@_value': String(FAKE_SEEDERS) },
         { '@_name': 'peers', '@_value': String(FAKE_SEEDERS + FAKE_PEERS) },
         { '@_name': 'magneturl', '@_value': item.magnet },
+        // Sonarr compares blocklisted torrents by it; without it, only by title within the same indexer.
+        ...(infohash ? [{ '@_name': 'infohash', '@_value': infohash }] : []),
       ],
     }
   }

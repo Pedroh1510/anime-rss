@@ -148,6 +148,32 @@ describe('TorznabService', () => {
       expect(result).toContain('<enclosure url="magnet:?xt=1"')
     })
 
+    const searchWithMagnet = async (magnet: string) => {
+      const repository = makeRepository()
+      const item = { id: 1, title: 'Naruto - 01', magnet, pubDate: new Date('2024-01-01'), size: null }
+      repository.search.mockResolvedValue([item])
+      const { service } = await buildModule({ repository })
+      return service.handle({ t: 'search', q: 'naruto' })
+    }
+    const HEX = 'c12fe1c06bba254a9dc9f519b335aa7c1367a88a'
+
+    it.each([
+      ['hex maiúsculo', HEX.toUpperCase()],
+      ['base32', 'YEX6DQDLXISUVHOJ6UM3GNNKPQJWPKEK'],
+    ])('informa o infohash em hex minúsculo a partir de btih em %s', async (_, btih) => {
+      const xml = await searchWithMagnet(`magnet:?xt=urn:btih:${btih}&dn=a`)
+      expect(xml).toContain(`<torznab:attr name="infohash" value="${HEX}"`)
+    })
+
+    it.each([
+      ['ausente', 'magnet:?dn=a'],
+      ['inválido', 'magnet:?xt=urn:btih:abc'],
+    ])('btih %s: o item sai sem o atributo infohash', async (_, magnet) => {
+      const xml = await searchWithMagnet(magnet)
+      expect(xml).toContain('<title>Naruto - 01</title>')
+      expect(xml).not.toContain('name="infohash"')
+    })
+
     it('retorna xml sem items quando repositório retorna vazio', async () => {
       const { service } = await buildModule()
       const result = await service.handle({ t: 'search', q: 'inexistente' })
