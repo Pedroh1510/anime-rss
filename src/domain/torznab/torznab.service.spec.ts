@@ -197,17 +197,17 @@ describe('TorznabService', () => {
       const { service } = await buildModule({ repository })
       return service.handle({ t: 'search', q: 'foo' })
     }
-    const INTERNAL_FLAG = '<torznab:attr name="tag" value="internal"'
+    const tagsIn = (xml: string) => [...xml.matchAll(/<torznab:attr name="tag" value="([^"]*)"/g)].map(([, tag]) => tag)
 
     it.each([
-      ['Legenda PT-BR', '<title>Foo - 12 [Legenda PT-BR]</title>', true],
-      ['Dublado PT-BR', '<title>Foo - 12 [Dublado PT-BR]</title>', true],
-      ['Legenda EN', '<title>Foo - 12 [Legenda EN]</title>', false],
-      [null, '<title>Foo - 12</title>', false],
-    ])('marcador %s: título e flag internal só com português', async (marker, title, hasFlag) => {
+      ['Legenda PT-BR', '<title>Foo - 12 [Legenda PT-BR]</title>', ['internal']],
+      ['Dublado PT-BR', '<title>Foo - 12 [Dublado PT-BR]</title>', ['internal']],
+      ['Legenda EN', '<title>Foo - 12 [Legenda EN]</title>', ['scene']],
+      [null, '<title>Foo - 12</title>', []],
+    ])('marcador %s: título e tags do item', async (marker, title, tags) => {
       const xml = await searchItem('Foo - 12', marker)
       expect(xml).toContain(title)
-      expect(xml.includes(INTERNAL_FLAG)).toBe(hasFlag)
+      expect(tagsIn(xml)).toEqual(tags)
     })
 
     it('converte "2nd Season - 05" como o /rss', async () => {
