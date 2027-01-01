@@ -5,8 +5,10 @@ import XMLBuilder from 'fast-xml-builder'
 import { DateFormatter } from '../../utils/date-formatter'
 import { adjustedTitle, seriesTerm } from '../../utils/feed-title'
 import { LanguageMarker, parseLanguageMarker, titleWithMarker } from '../../utils/language-marker'
+import { namesForTerm, SeriesName, withSeriesTitle } from '../../utils/nyaa-name'
 import { infohashOf } from '../../utils/release-identity'
 import { ScanJobService } from '../extractor/scan-job.service'
+import { NyaaNameService } from '../nyaa-name/nyaa-name.service'
 import { CATEGORY_ANIME, CATEGORY_TV, DEFAULT_LIMIT, FAKE_PEERS, FAKE_SEEDERS, MAX_LIMIT } from './torznab.constants'
 import { TorznabRepository } from './torznab.repository'
 import { TorznabAnswer, TorznabQuery, TorrentRecord } from './torznab.types'
@@ -24,6 +26,7 @@ interface ResultsPage {
   total: number
   offset: number
   term?: string
+  names: SeriesName[]
 }
 
 interface FeedItem {
@@ -31,6 +34,7 @@ interface FeedItem {
   host: string
   port: number
   term?: string
+  names: SeriesName[]
 }
 
 @Injectable()
@@ -40,6 +44,7 @@ export class TorznabService {
   constructor(
     private readonly repository: TorznabRepository,
     private readonly scanJobService: ScanJobService,
+    private readonly nyaaNames: NyaaNameService,
     private readonly config: ConfigService
   ) {}
 
@@ -80,12 +85,20 @@ export class TorznabService {
     // Sonarr pages through the results; only the first page is a new search.
     if (term && skip === 0) await this.enqueueScan(term)
 
+    const names = await this.nyaaNames.list()
+    const releaseIds = await this.releasesByNyaaName(term, names)
     const [items, total] = await Promise.all([
-      this.repository.search({ term, skip, take }),
-      this.repository.count({ term }),
+      this.repository.search({ term, releaseIds, skip, take }),
+      this.repository.count({ term, releaseIds }),
     ])
 
-    return { xml: this.buildResultsXml({ items, total, offset: skip, term }), items: items.length, total }
+    return { xml: this.buildResultsXml({ items, total, offset: skip, term, names }), items: items.length, total }
+  }
+
+  /** Releases with a Nome no Nyaa of the searched series; undefined when it has no such name. */
+  private async releasesByNyaaName(term: string | undefined, names: SeriesName[]): Promise<number[] | undefined> {
+    const searched = term ? namesForTerm(term, names) : []
+    return searched.length ? this.nyaaNames.releaseIds(searched.map(({ name }) => name)) : undefined
   }
 
   private async enqueueScan(term: string): Promise<void> {
@@ -131,7 +144,7 @@ export class TorznabService {
     })
   }
 
-  private buildResultsXml({ items, total, offset, term }: ResultsPage): string {
+  private buildResultsXml({ items, total, offset, term, names }: ResultsPage): string {
     const host = this.config.get('host', 'localhost')
     const port = this.config.get('port', 3033)
     // Without this, isPermaLink="true" comes out with no value, which is not valid XML.
@@ -148,23 +161,26 @@ export class TorznabService {
           link: `http://${host}:${port}/`,
           language: 'en',
           'torznab:response': { '@_offset': offset, '@_total': total },
-          item: items.map((item) => this.buildItem({ item, host, port, term })),
+          item: items.map((item) => this.buildItem({ item, host, port, term, names })),
         },
       },
     })
   }
 
-  private buildItem({ item, host, port, term }: FeedItem): object {
+  private buildItem({ item, host, port, term, names }: FeedItem): object {
     const dateFormatted = DateFormatter.format(item.pubDate, 'ddd, DD MMM YYYY HH:mm:ss -0000')
     const page = `http://${host}:${port}/${item.id}`
 
     // Omitted when unknown: Sonarr then skips its size check.
     const hasSize = Boolean(item.size)
     const infohash = infohashOf(item.magnet)
+    const renamed = withSeriesTitle(item.title, names)
+    // With the name replaced, the series is known even without a term.
+    const title = renamed ? adjustedTitle(renamed.title, renamed.seriesTitle) : adjustedTitle(item.title, term)
     const marker = parseLanguageMarker(item.languageMarker)
 
     return {
-      title: titleWithMarker({ ...item, title: adjustedTitle(item.title, term) }),
+      title: titleWithMarker({ ...item, title }),
       guid: { '@_isPermaLink': 'true', '#text': page },
       link: item.magnet,
       pubDate: dateFormatted,

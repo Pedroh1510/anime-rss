@@ -39,6 +39,7 @@ npm run lint               # ESLint with auto-fix
 - **`src/domain/`** — Business logic, split by domain:
   - `adm/` — Admin operations: torrent management (list, stop, delete), CSV import/export, tag management
   - `extractor/` — RSS feed scrapers (Nyaa, Erai) and scan job coordination
+  - `nyaa-name/` — Nomes no Nyaa (see `GLOSSARY.md`): admin API; Torznab uses them to rename titles and widen searches
   - `rss/` — RSS feed storage and retrieval
   - `status/` — Health check endpoint
   - `shared/` — Cross-domain services: CSV, XML, torrent parsing, image download

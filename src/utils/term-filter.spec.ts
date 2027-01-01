@@ -66,12 +66,14 @@ describe('matchesTerm', () => {
 describe('busca pelo termo guardado na coluna', () => {
   const prisma = new FakePrisma() as unknown as PrismaService
   const scan = new FakeScanJobService() as any
+  const nyaaNames = { list: async () => [] } as any
   const config = new ConfigService()
 
   it.each([['chuhai lips: canned flavor'], ['Chuhai Lips Canned']])(
     'Torznab acha por "%s" e manda o título original com o Marcador',
     async (q) => {
-      const xml = await new TorznabService(new TorznabRepository(prisma), scan, config).handle({ t: 'tvsearch', q })
+      const service = new TorznabService(new TorznabRepository(prisma), scan, nyaaNames, config)
+      const xml = await service.handle({ t: 'tvsearch', q })
       expect(xml).toContain(TITLE_IN_XML)
       expect(xml).toContain('total="1"')
       expect(xml).not.toContain('Lips: Canned')

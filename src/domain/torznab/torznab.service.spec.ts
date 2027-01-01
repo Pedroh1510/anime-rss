@@ -3,12 +3,18 @@ import { ConfigService } from '@nestjs/config'
 import { Test, TestingModule } from '@nestjs/testing'
 
 import { ScanJobService } from '../extractor/scan-job.service'
+import { NyaaNameService } from '../nyaa-name/nyaa-name.service'
 import { TorznabRepository } from './torznab.repository'
 import { TorznabService } from './torznab.service'
 
 const makeRepository = () => ({
   search: jest.fn().mockResolvedValue([]),
   count: jest.fn().mockResolvedValue(0),
+})
+
+const makeNyaaNames = (names: { name: string; seriesTitle: string }[] = []) => ({
+  list: jest.fn().mockResolvedValue(names),
+  releaseIds: jest.fn().mockResolvedValue([7]),
 })
 
 const makeConfigService = () => ({
@@ -31,6 +37,7 @@ const buildModule = async (overrides: Record<string, any> = {}) => {
       TorznabService,
       { provide: TorznabRepository, useValue: overrides.repository ?? makeRepository() },
       { provide: ScanJobService, useValue: overrides.scanJobService ?? new FakeScanJobService() },
+      { provide: NyaaNameService, useValue: overrides.nyaaNames ?? makeNyaaNames() },
       { provide: ConfigService, useValue: overrides.configService ?? makeConfigService() },
     ],
   }).compile()
@@ -67,6 +74,47 @@ describe('TorznabService', () => {
       const { service, repository } = await buildModule()
       await service.handle({ t: 'caps' })
       expect(repository.search).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('handle - Nome no Nyaa', () => {
+    const fu = { name: 'Fu', seriesTitle: 'Foo' }
+
+    it('busca e conta também os lançamentos com os nomes da série buscada', async () => {
+      const nyaaNames = makeNyaaNames([fu, { name: 'Ba', seriesTitle: 'Bar' }])
+      const { service, repository } = await buildModule({ nyaaNames })
+      await service.handle({ q: 'Foo' })
+
+      expect(nyaaNames.releaseIds).toHaveBeenCalledWith(['Fu'])
+      expect(repository.search).toHaveBeenCalledWith({ term: 'Foo', releaseIds: [7], skip: 0, take: 50 })
+      expect(repository.count).toHaveBeenCalledWith({ term: 'Foo', releaseIds: [7] })
+    })
+
+    it('não procura por nomes quando a série buscada não tem nenhum', async () => {
+      const nyaaNames = makeNyaaNames([fu])
+      const { service } = await buildModule({ nyaaNames })
+      await service.handle({ q: 'Frieren' })
+      await service.handle({})
+      expect(nyaaNames.releaseIds).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['com Título ajustado', '[X] Fu 2 - 05', '[X] Foo S02E05 [Legenda EN]'],
+      ['sem Título ajustado', '[X] Fu - 05', '[X] Foo - 05 [Legenda EN]'],
+    ])('troca o nome no feed, %s', async (_case, title, expected) => {
+      const repository = makeRepository()
+      const row = {
+        id: 1,
+        title,
+        magnet: 'magnet:?dn=a',
+        pubDate: new Date(),
+        size: null,
+        languageMarker: 'Legenda EN',
+      }
+      repository.search.mockResolvedValue([row])
+      const { service } = await buildModule({ repository, nyaaNames: makeNyaaNames([fu]) })
+      const xml = await service.handle({})
+      expect(/<item>\s*<title>(.*?)<\/title>/.exec(xml)?.[1]).toBe(expected)
     })
   })
 

@@ -28,6 +28,10 @@ _Avoid_: prefixo, alias, tag
 Título que o Torznab entrega ao Sonarr com a temporada escrita como `SNN`, quando o Lançamento só a traz como número ou ordinal depois do nome da série; o título original do Lançamento não muda.
 _Avoid_: título corrigido, título normalizado
 
+**Nome no Nyaa**:
+Outro nome com que uma série da biblioteca aparece nos lançamentos (em geral o japonês), ligado à série do Sonarr; no Torznab vira o nome do Sonarr, e a busca pelo nome do Sonarr também traz os lançamentos com esse nome.
+_Avoid_: alias, apelido, título alternativo
+
 **Cooldown de termo**:
 Período em que um mesmo termo não é buscado de novo na mesma Fonte.
 _Avoid_: cache de busca

@@ -139,6 +139,7 @@ docker exec <redis-container> redis-cli DEL erai:locked
 | ------------- | ----------------------- | ----------------------------------------------------- |
 | **adm**       | `src/domain/adm/`       | Torrent management, CSV import/export, tag management |
 | **extractor** | `src/domain/extractor/` | RSS feed scrapers and scan job coordination           |
+| **nyaa-name** | `src/domain/nyaa-name/` | Nomes no Nyaa: other names of a Sonarr series         |
 | **rss**       | `src/domain/rss/`       | RSS feed storage and retrieval                        |
 | **shared**    | `src/domain/shared/`    | CSV, XML, torrent parsing, image download utilities   |
 | **status**    | `src/domain/status/`    | Health check endpoint                                 |
@@ -165,6 +166,10 @@ Queue monitoring dashboard: `http://localhost:3033/queues` (BullBoard).
 | `GET`    | `/adm/export-data`           | Export anime data as CSV  |
 | `GET`    | `/adm/tags`                  | List tags                 |
 | `POST`   | `/adm/tags`                  | Add `acceptedTags`, `verifyTags` or `englishGroups` |
+| `GET`    | `/adm/nyaa-names`            | List the Nomes no Nyaa (`?tvdbId=` for one series) |
+| `GET`    | `/adm/nyaa-names/preview`    | Releases that have `?name=`, without saving |
+| `POST`   | `/adm/nyaa-names`            | Add a Nome no Nyaa (`name`, `tvdbId`, `seriesTitle`) |
+| `DELETE` | `/adm/nyaa-names/:id`        | Delete a Nome no Nyaa     |
 | `POST`   | `/adm/cache-clean`           | Clean cache               |
 | `GET`    | `/extractor/scan`            | Trigger RSS scan          |
 | `GET`    | `/extractor/scan-all`        | Trigger full RSS scan     |
